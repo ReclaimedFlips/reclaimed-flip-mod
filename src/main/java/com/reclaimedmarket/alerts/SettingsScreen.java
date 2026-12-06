@@ -1,15 +1,18 @@
 package com.reclaimedmarket.alerts;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
@@ -44,20 +47,36 @@ public class SettingsScreen extends Screen {
     private Dd picking = null;
     private boolean pickingClick = false;
     private boolean pickingParts = false;
-    private int tab = 0;
+    private boolean showingBlocks;
+    private boolean addingBlock;
+    private boolean blockBusy;
+    private int blockPage;
+    private int blockLookup;
+    private String blockNote = "";
+    private boolean showingRecap = false;
+    private boolean showingSessionProfit;
+    private String craftNote = "";
+    private BzTracker.Recap recap;
+    private String alertSummary = "";
+    private long nextSummaryAt;
+    private int tab;
     private final List<Consumer<GuiGraphicsExtractor>> deco = new ArrayList<>();
     private String boxText = "";
-    private String note = "Reclaimed Flip Alerts";
+    private volatile String note = "Reclaimed Flip Alerts";
 
     private final BzHud hud;
 
     public SettingsScreen(AlertsCore core, Map<String, String> settings) { this(core, settings, BzHud.INSTANCE); }
 
     public SettingsScreen(AlertsCore core, Map<String, String> settings, BzHud hud) {
+        this(core, settings, hud, false);
+    }
+
+    SettingsScreen(AlertsCore core, Map<String, String> settings, BzHud hud, boolean openAlertsTab) {
         super(Component.literal("Reclaimed Flip Alerts"));
         this.core = core; this.s = settings; this.hud = hud;
-        String b = settings.getOrDefault("blocks", "");
-        if (!b.isEmpty()) for (String x : b.split("\t")) if (!x.isBlank()) blocks.add(x);
+        this.tab = openAlertsTab ? ALERTS_TAB : 0;
+        loadBlocks(settings.getOrDefault("blocks", ""));
     }
 
     // ---- sending changes to the app (never blocks the game) ----
@@ -82,11 +101,12 @@ public class SettingsScreen extends Screen {
     // ---- look: dark teal backdrop, one card per tab, label + short explanation + small button (Reclaimed Flip colours) ----
     private static final int GOLD = 0xFFF0B93A, TEAL = 0xFF7FD6DC, WHITE = 0xFFEDEDED, GRAY = 0xFF9FB4B8;
     private static final int ROW = 25, HEAD = 20, PAD = 4, PW = 360;
-    private static final String[] TABS = {"Bazaar", "Auction", "Alerts", "Search", "Stats", "Profit"};
+    private static final int ALERTS_TAB = 2;
+    private static final String[] TABS = {"Bazaar", "Auctions", "Alerts", "Search", "Stats", "Profit"};
 
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractBackground(g, mouseX, mouseY, delta);
-        g.fillGradient(0, 0, this.width, this.height, 0xD0041418, 0xE60B3A41);
+        g.fillGradient(0, 0, this.width, this.height, 0xEA081416, 0xF21A2F32);
         for (Consumer<GuiGraphicsExtractor> d : deco) d.accept(g);
     }
 
@@ -97,7 +117,7 @@ public class SettingsScreen extends Screen {
     /** The card behind a tab's rows. Returns the y of the first row. */
     private int card(int y, String title, int h) {
         final int x = px();
-        deco.add(g -> { g.fill(x, y, x + PW, y + h, 0xC00A2F35); g.outline(x, y, PW, h, 0x557FD6DC); g.fill(x, y, x + 3, y + h, TEAL); });
+        deco.add(g -> { g.fill(x, y, x + PW, y + h, 0xFA12292C); g.outline(x, y, PW, h, 0x80436265); g.fill(x, y, x + PW, y + 1, 0xC0806A37); });
         text(x + 9, y + 6, title, GOLD);
         return y + HEAD;
     }
@@ -112,9 +132,9 @@ public class SettingsScreen extends Screen {
     }
 
     private void header(int cx, String sub) {
-        deco.add(g -> g.fill(0, 0, this.width, 3, TEAL));
+        deco.add(g -> g.fill(0, 0, this.width, 2, GOLD));
         deco.add(g -> g.centeredText(this.font, "RECLAIMED FLIP", cx, 8, GOLD));
-        deco.add(g -> g.centeredText(this.font, sub, cx, 19, GRAY));
+        if (!sub.isEmpty()) deco.add(g -> g.centeredText(this.font, sub, cx, 19, GRAY));
     }
 
     private void rebuild() { if (box != null) boxText = box.getValue(); rebuildWidgets(); }
@@ -131,8 +151,27 @@ public class SettingsScreen extends Screen {
         int cx = this.width / 2;
         if (pickingClick) { initClickPicker(cx); return; }
         if (pickingParts) { initPartsScreen(cx); return; }
+        if (showingRecap) { initRecap(cx); return; }
+        if (showingSessionProfit) { initSessionProfit(cx); return; }
         if (picking != null) { initPicker(cx); return; }
-        header(cx, "Click to change. Saves instantly");
+        if (showingBlocks) {
+            if (addingBlock) initAddBlock(cx);
+            else initBlockList(cx);
+            return;
+        }
+        header(cx, "");
+        addRenderableWidget(Button.builder(Component.literal("Purse: " + current(PURSE)), btn -> {
+            picking = PURSE;
+            rebuild();
+        }).bounds(px(), 5, 100, 16).build());
+        deco.add(g -> {
+            long now = System.currentTimeMillis();
+            if (now >= nextSummaryAt) {
+                alertSummary = core.alertStatus();
+                nextSummaryAt = now + 1000;
+            }
+            g.centeredText(this.font, alertSummary, cx, 19, GRAY);
+        });
         int n = TABS.length, x = px(), tw = (PW - 4 * (n - 1)) / n;
         for (int i = 0; i < n; i++) {
             final int idx = i;
@@ -141,9 +180,10 @@ public class SettingsScreen extends Screen {
             addRenderableWidget(Button.builder(label, btn -> { if (tab != idx) { tab = idx; boxText = ""; if (idx == 4 && statRows.isEmpty()) loadStats(); rebuild(); } }).bounds(x + i * (tw + 4), 32, tw, 18).build());
         }
         deco.add(g -> g.fill(x + tab * (tw + 4), 50, x + tab * (tw + 4) + tw, 52, GOLD));
-        if (tab == 0) initBazaarTab(); else if (tab == 1) initAuctionTab(); else if (tab == 2) initGeneralTab(); else if (tab == 3) initSearchTab(); else if (tab == 4) initStatsTab(); else initProfitTab();
+        if (tab == 0) initBazaarTab(); else if (tab == 1) initAuctionTab(); else if (tab == ALERTS_TAB) initGeneralTab(); else if (tab == 3) initSearchTab(); else if (tab == 4) initStatsTab(); else initProfitTab();
         addRenderableWidget(Button.builder(Component.literal("Done"), btn -> this.onClose()).bounds(x + PW - 56, 6, 56, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("Join our Discord"), btn -> Link.open(Link.DISCORD)).bounds(x + (PW - 150) / 2, this.height - 24, 150, 18).build());
+        addRenderableWidget(Button.builder(Component.literal("Join our Discord"), btn -> Link.open(Link.DISCORD))
+                .bounds(x + (PW - 150) / 2, this.height - 24, 150, 18).build());
     }
 
     /** A row with an On/Off button for one of the flip types. */
@@ -159,20 +199,39 @@ public class SettingsScreen extends Screen {
     }
 
     private void initBazaarTab() {
-        int y = card(56, "Bazaar alerts", HEAD + 4 * ROW + PAD), i = 0;
+        if (core.shared() && "0".equals(s.getOrDefault("bankroll", "0"))) {
+            int y = card(56, "Set up Bazaar alerts", 108);
+            text(px() + 9, y, "Set the most you are willing to spend on one flip.", GRAY);
+            addRenderableWidget(Button.builder(Component.literal("Set your purse"), btn -> {
+                picking = PURSE;
+                rebuild();
+            }).bounds(px() + 9, y + 22, 122, 20).build());
+            blockMenuRow(y + 50, 0, "bazaar");
+            return;
+        }
+        int y = card(56, "Bazaar alerts", HEAD + 5 * ROW + PAD), i = 0;
         toggleRow(y, i++, "alert_bz", "bazaar", "Bazaar flips", "Buy order, then sell offer");
         y += ROW; toggleRow(y, i++, "alert_crb", "craftbz", "Crafts, Bazaar", "Craft from Bazaar, sell on Bazaar");
         y += ROW; pickRow(y, i++, PROFIT, "Shows only flips with this profit or more");
-        y += ROW; pickRow(y, i, VOL, "Hides items that sell slowly");
-        scope = "bazaar"; initBlockSection(y + ROW + PAD + 4);
+        y += ROW; pickRow(y, i++, VOL, "Hides items that sell slowly");
+        y += ROW; blockMenuRow(y, i, "bazaar");
     }
 
     private void initAuctionTab() {
-        int y = card(56, "Auction alerts", HEAD + 3 * ROW + PAD), i = 0;
-        toggleRow(y, i++, "alert_ah", "auction", "Auction flips", "Auction flip alerts, Buy It Now only");
-        y += ROW; toggleRow(y, i++, "alert_cra", "craftah", "Crafts, Auction", "Craft from Bazaar, sell at Auction");
-        y += ROW; pickRow(y, i, AH_PROFIT, "Shows only items with this profit or more");
-        scope = "auction"; initBlockSection(y + ROW + PAD + 4);
+        int y = card(56, "Auction House alerts", HEAD + (core.shared() ? 5 : 4) * ROW + PAD), i = 0;
+        toggleRow(y, i++, "alert_ah", "auction", "Buy It Now", "Flip listings from the Auction House");
+        if (core.shared()) {
+            y += ROW; toggleRow(y, i++, "alert_bids", "bids", "Regular bidding", "Bid auctions ending soon");
+        }
+        y += ROW; toggleRow(y, i++, "alert_cra", "craftah", "Auction crafts", "Craft an item and sell it at Auction");
+        y += ROW; pickRow(y, i++, AH_PROFIT, "Estimated coins per item after fees");
+        y += ROW; blockMenuRow(y, i, "auction");
+        int previewTop = y + ROW + PAD + 6;
+        if (previewTop + 42 <= this.height - 26) {
+            int previewY = card(previewTop, "Example chat alert", 42);
+            text(px() + 9, previewY, "[RM]  Necromancer Sword  +504k estimated", TEAL);
+            text(px() + 9, previewY + 10, "Auction: Buy 4.2M, typical sale 4.8M", GRAY);
+        }
     }
 
     private void initGeneralTab() {
@@ -187,7 +246,7 @@ public class SettingsScreen extends Screen {
         y += ROW; pickRow(y, i++, CONF, "Estimated risk of a flip. Higher = safer");
         y += ROW; row(y, i++, "Chat lines", "Each alert as a chat message", onOff(core.chat), btn -> { core.command("chat " + (core.chat ? "off" : "on")); btn.setMessage(Component.literal(onOff(core.chat))); });
         y += ROW; row(y, i++, "Above hotbar", "A short line above your hotbar", onOff(core.bar), btn -> { core.command("bar " + (core.bar ? "off" : "on")); btn.setMessage(Component.literal(onOff(core.bar))); });
-        y += ROW; row(y, i, "Click alert", "What a click does. Fill is safest", AlertsCore.clickLabel(core.click) + "", btn -> { pickingClick = true; rebuild(); });
+        y += ROW; row(y, i, "Click alert", "Open in game, fill chat, or open the website", AlertsCore.clickLabel(core.click), btn -> { pickingClick = true; rebuild(); });
     }
 
     private final List<String[]> sugg = new ArrayList<>();
@@ -195,10 +254,125 @@ public class SettingsScreen extends Screen {
 
     private String scope = "both";   // which side a new block applies to: both, bazaar or auction
 
-    /** Short tag shown on a chip for a one-sided block. */
-    private static String tag(String entry) {
-        String e = entry.toLowerCase();
-        return e.startsWith("bazaar:") ? "BZ " : e.startsWith("auction:") ? "AH " : "";
+    private static String marketLabel(String entry) {
+        String rule = entry.toLowerCase(Locale.ROOT);
+        if (rule.startsWith("bazaar:")) return "Bazaar";
+        if (rule.startsWith("auction:")) return "Auction House";
+        return "Both markets";
+    }
+
+    private void loadBlocks(String entries) {
+        blocks.clear();
+        for (String entry : entries.split("\t"))
+            if (!entry.isBlank()) blocks.add(entry.strip());
+    }
+
+    private void blockMenuRow(int y, int index, String market) {
+        row(y, index, "Blocked items", "View and edit all Bazaar and Auction House rules", "Open", button -> {
+            openBlockList(market);
+            rebuild();
+        });
+    }
+
+    void openBlockList(String market) {
+        if (core.shared()) loadBlocks(core.localBlocks.replace("|", "\t"));
+        scope = market;
+        showingBlocks = true;
+        blockPage = 0;
+        blockNote = "";
+    }
+
+    static int blockPageCount(int entries, int perPage) {
+        return Math.max(1, (entries + perPage - 1) / perPage);
+    }
+
+    private void initBlockList(int cx) {
+        header(cx, "Blocked items");
+        int x = px(), footer = height - 27;
+        int perPage = Math.max(1, (footer - 93) / 23);
+        int pages = blockPageCount(blocks.size(), perPage);
+        blockPage = Math.clamp(blockPage, 0, pages - 1);
+        addRenderableWidget(Button.builder(Component.literal("Back"), btn -> {
+            showingBlocks = false;
+            rebuild();
+        }).bounds(x, 31, 64, 18).build());
+        addRenderableWidget(Button.builder(Component.literal("Copy to share"), btn -> {
+            String sharedList = BlockListShare.forClipboard(blocks);
+            Minecraft.getInstance().keyboardHandler.setClipboard(sharedList);
+            blockNote = sharedList.startsWith("```text\n") ? "Copied. Paste into Discord or a message."
+                    : "Copied. Share longer lists in a text file.";
+            rebuild();
+        }).bounds(x + 72, 31, 80, 18).tooltip(Tooltip.create(Component.literal("Copy all your block rules to share.")))
+                .build()).active = !blockBusy && !blocks.isEmpty();
+        addRenderableWidget(Button.builder(Component.literal("Import list"), btn -> pasteBlockList())
+                .bounds(x + 160, 31, 80, 18)
+                .tooltip(Tooltip.create(Component.literal("Add rules from a shared list on your clipboard.")))
+                .build()).active = !blockBusy;
+        addRenderableWidget(Button.builder(Component.literal("Add block"), btn -> {
+            addingBlock = true;
+            boxText = "";
+            priceText = "";
+            sugg.clear();
+            suggNote = "";
+            rebuild();
+        }).bounds(x + PW - 86, 31, 86, 18).build()).active = !blockBusy;
+        int y = card(68, blocks.size() + (blocks.size() == 1 ? " blocked rule" : " blocked rules"), footer - 75);
+        if (blocks.isEmpty()) text(x + 9, y + 6, "Your blocklist is empty.", GRAY);
+        int first = blockPage * perPage, end = Math.min(first + perPage, blocks.size());
+        for (int i = first; i < end; i++) {
+            String entry = blocks.get(i);
+            int ry = y + (i - first) * 23;
+            deco.add(g -> g.fill(x + 8, ry, x + PW - 8, ry + 1, 0x337FD6DC));
+            String label = itemLabel(entry);
+            text(x + 9, ry + 3, fit(label, PW - 83), WHITE);
+            text(x + 9, ry + 13, marketLabel(entry), GRAY);
+            addRenderableWidget(Button.builder(Component.literal("Remove"), btn -> changeBlock(entry, false))
+                    .bounds(x + PW - 69, ry + 2, 60, 18)
+                    .tooltip(Tooltip.create(Component.literal(entry))).build()).active = !blockBusy;
+        }
+        if (pages > 1) {
+            addRenderableWidget(Button.builder(Component.literal("Previous"), btn -> { blockPage--; rebuild(); })
+                    .bounds(x, footer, 68, 18).build()).active = blockPage > 0;
+            addRenderableWidget(Button.builder(Component.literal("Next"), btn -> { blockPage++; rebuild(); })
+                    .bounds(x + PW - 68, footer, 68, 18).build()).active = blockPage + 1 < pages;
+        }
+        if (pages > 1) {
+            String page = (blockPage + 1) + " / " + pages;
+            deco.add(g -> g.centeredText(font, page, cx, footer + 5, GRAY));
+        }
+        if (!blockNote.isEmpty()) {
+            String status = fit(blockNote, PW - 18);
+            deco.add(g -> g.centeredText(font, status, cx, 54, GRAY));
+        }
+    }
+
+    private void pasteBlockList() {
+        Minecraft client = Minecraft.getInstance();
+        String clipboard = client.keyboardHandler.getClipboard();
+        blockBusy = true;
+        blockNote = "Pasting rules…";
+        rebuild();
+        Thread worker = new Thread(() -> {
+            String note;
+            String rules = null;
+            try {
+                note = core.importBlockList(clipboard);
+                rules = core.shared() ? core.localBlocks.replace("|", "\t") : core.settings().get("blocks");
+            } catch (Exception ex) {
+                note = "Could not refresh blocked items.";
+            }
+            String result = note;
+            String updatedRules = rules;
+            client.execute(() -> {
+                blockBusy = false;
+                if (client.gui.screen() != this) return;
+                if (updatedRules != null) loadBlocks(updatedRules);
+                blockNote = result;
+                rebuild();
+            });
+        }, "reclaimedmarket-paste-blocks");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     private static String bare(String entry) {
@@ -220,75 +394,113 @@ public class SettingsScreen extends Screen {
             String item = p.length > 0 ? p[0].trim() : "";
             return (item.isEmpty() ? "has " : itemLabel(item) + " has ") + c;
         }
-        if (entry.startsWith("=")) return entry.substring(1).trim();
-        if (!entry.startsWith("#")) return entry;
+        if (entry.startsWith("=")) return ItemNames.display(entry.substring(1).trim());
+        if (!entry.startsWith("#")) return ItemNames.display(entry);
         StringBuilder sb = new StringBuilder(); boolean up = true;
         for (char ch : entry.substring(1).replace('_', ' ').replace(';', ' ').toLowerCase().toCharArray()) { sb.append(up ? Character.toUpperCase(ch) : ch); up = ch == ' '; }
-        return sb.toString();
+        return ItemNames.display(sb.toString());
     }
 
     private static String cut(String s, int n) { return s.length() > n ? s.substring(0, n - 1) + "." : s; }
 
-    /** Look up what the player typed (an item name or an item id) in the app's list of real SkyBlock items. */
-    private void find(String text) {
-        final String q = text.trim();
-        if (q.isEmpty()) { suggNote = "Type an item name or id first."; sugg.clear(); rebuild(); return; }
-        Thread th = new Thread(() -> {
-            List<String[]> found; String note = "";
-            try { found = core.items(q, scope); if (found.isEmpty()) note = "No item found for \"" + cut(q, 24) + "\". Check the name or id."; }
-            catch (Exception e) { found = new ArrayList<>(); note = "Cannot reach Reclaimed Flip. Is it running?"; }
-            final List<String[]> res = found; final String n = note;
-            net.minecraft.client.Minecraft.getInstance().execute(() -> { sugg.clear(); sugg.addAll(res); suggNote = n; rebuild(); });
-        }, "reclaimedmarket-find");
-        th.setDaemon(true); th.start();
+    private void initAddBlock(int cx) {
+        header(cx, "Add a block");
+        int x = px();
+        addRenderableWidget(Button.builder(Component.literal("Back to list"), btn -> {
+            blockLookup++;
+            addingBlock = false;
+            rebuild();
+        }).bounds(x, 31, 90, 18).build()).active = !blockBusy;
+        int y = card(55, "Apply to", Math.max(125, height - 63));
+        String[] scopes = {"bazaar", "auction", "both"};
+        for (int i = 0; i < scopes.length; i++) {
+            String target = scopes[i];
+            String label = target.equals("both") ? "Both markets" : marketLabel(target + ":");
+            Component title = Component.literal(label);
+            if (scope.equals(target)) title = Component.literal(label).withStyle(ChatFormatting.GOLD);
+            addRenderableWidget(Button.builder(title, btn -> {
+                scope = target;
+                rebuild();
+            }).bounds(x + 8 + i * 116, y, 112, 18).build()).active = !blockBusy;
+        }
+        box = new EditBox(font, x + 8, y + 24, PW - 16 - 62, 18, Component.literal("Item name, ID or build rule"));
+        box.setMaxLength(140);
+        box.setValue(boxText);
+        box.setHint(Component.literal("Item name, ID or build rule"));
+        addRenderableWidget(box);
+        addRenderableWidget(Button.builder(Component.literal("Find"), btn -> lookupBlock(box.getValue(), false))
+                .bounds(x + PW - 66, y + 24, 58, 18).build()).active = !blockBusy;
+        text(x + 9, y + 52, "Only if under", GRAY);
+        priceBox = new EditBox(font, x + 90, y + 48, PW - 98, 18, Component.literal("Only block below this price"));
+        priceBox.setMaxLength(12);
+        priceBox.setValue(priceText);
+        priceBox.setResponder(v -> priceText = v);
+        priceBox.setHint(Component.literal("Any price"));
+        addRenderableWidget(priceBox);
+        int bw = (PW - 20) / 2;
+        addRenderableWidget(Button.builder(Component.literal("Block item"), btn -> lookupBlock(box.getValue(), true))
+                .bounds(x + 8, y + 72, bw, 18).build()).active = !blockBusy;
+        addRenderableWidget(Button.builder(Component.literal("Block modifier / build"), btn -> saveModifierBlock(box.getValue()))
+                .bounds(x + 12 + bw, y + 72, bw, 18)
+                .tooltip(Tooltip.create(Component.literal("Examples: rarity:legendary, recomb:no, stars:1-10\nCombine: #HYPERION with:recomb:no with:stars:1-5"))).build()).active = !blockBusy;
+        String note = suggNote.isEmpty() ? "Try rarity:legendary, recomb:no, or stars:1-10" : suggNote;
+        text(x + 9, y + 96, fit(note, PW - 18), GRAY);
+        int visible = Math.min(sugg.size(), Math.max(1, (height - y - 115) / 21));
+        for (int i = 0; i < visible; i++) {
+            String[] item = sugg.get(i);
+            String label = item[1];
+            if (sugg.stream().filter(row -> row[1].equalsIgnoreCase(item[1])).count() > 1) {
+                label += " · " + item[0];
+            }
+            addRenderableWidget(Button.builder(Component.literal(fit(label, PW - 32)), btn -> saveBlock(item[0], "#"))
+                    .bounds(x + 8, y + 108 + i * 21, PW - 16, 18)
+                    .tooltip(Tooltip.create(Component.literal(item[0]))).build()).active = !blockBusy;
+        }
     }
 
-    /** The block list for one side. Draws a card at y and returns nothing; the scope is fixed by the tab it sits in. */
-    private void initBlockSection(int top) {
-        // Every blocked item gets its own full-width row, so its whole name can be read. Search results use two columns only when every name fits in one.
-        final int x = px(), perRow = 1, chipW = PW - 16;
-        final List<String> view = new ArrayList<>();
-        for (String b : blocks) { String t = tag(b); if (t.isEmpty() || (t.startsWith("BZ") == scope.equals("bazaar"))) view.add(b); }
-        final int shownN = Math.min(view.size(), 3), chipRows = Math.max(1, shownN);
-        final int colW = (PW - 16 - 4) / 2;
-        boolean fits = true;
-        for (int i = 0; i < Math.min(sugg.size(), 6); i++) if (this.font.width(sugg.get(i)[1]) > colW - 10) fits = false;
-        final boolean twoCol = fits;
-        final int suggN = Math.min(sugg.size(), twoCol ? 4 : 3), suggRows = twoCol ? (suggN + 1) / 2 : suggN;
-        final boolean more = sugg.size() > suggN;
-        int below = suggN > 0 ? 6 + suggRows * 22 + (more ? 12 : 0) : (suggNote.isEmpty() ? 0 : 16);
-        final int helpH = 0;                                  // the how-to text makes room while search results are showing
-        int h = HEAD + 14 + chipRows * 22 + 6 + 24 + 24 + 24 + below + 4 + helpH + PAD;
-        int y = card(top, scope.equals("bazaar") ? "Bazaar items you never want alerts for" : "Auction items you never want alerts for", h);
-        text(x + 9, y + 2, view.isEmpty() ? "Nothing blocked yet. Type a word, then pick how to block it." : "Click a block to remove it from the list.", GRAY);
-        int cy = y + 14;
-        for (int i = 0; i < shownN; i++) {
-            final String entry = view.get(i);
-            addRenderableWidget(Button.builder(Component.literal(fit(tag(entry) + itemLabel(entry), chipW - 12 - this.font.width("  x")) + "  x"), btn -> { blocks.remove(entry); send("unblock " + entry); rebuild(); })
-                    .bounds(x + 8, cy + i * 22, chipW, 18).build());
+    private void lookupBlock(String text, boolean addExact) {
+        String query = text.strip();
+        if (query.length() < 2) {
+            suggNote = "Type an item name or ID.";
+            sugg.clear();
+            rebuild();
+            return;
         }
-        int iy = cy + chipRows * 22 + 6;
-        if (view.size() > shownN) text(x + 9, iy - 10, "+" + (view.size() - shownN) + " more. Type /rm blocked to see all.", GRAY);
-        box = new EditBox(this.font, x + 8, iy, PW - 16 - 62, 18, Component.literal("Item name or id"));
-        box.setMaxLength(60); box.setValue(boxText); addRenderableWidget(box);
-        addRenderableWidget(Button.builder(Component.literal("Find"), btn -> { boxText = box.getValue(); find(boxText); }).bounds(x + PW - 8 - 58, iy, 58, 18).build());
-        text(x + 9, iy + 26, "Only if under", GRAY);
-        priceBox = new EditBox(this.font, x + 90, iy + 22, PW - 8 - 90, 18, Component.literal("Only block below this price"));
-        priceBox.setMaxLength(12); priceBox.setValue(priceText); priceBox.setResponder(v -> priceText = v); addRenderableWidget(priceBox);
-        final int bw = (PW - 16 - 4) / 2;
-        addRenderableWidget(Button.builder(Component.literal("Block this item"), btn -> addExact(box.getValue().trim())).bounds(x + 8, iy + 44, bw, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("Block this modifier"), btn -> addBlock(box.getValue().trim(), true)).bounds(x + 8 + bw + 4, iy + 44, bw, 18).build());
-        int sy = iy + 70;
-        if (suggN > 0) {
-            int sw = twoCol ? colW : PW - 16;
-            for (int i = 0; i < suggN; i++) {
-                final String[] it = sugg.get(i);
-                addRenderableWidget(Button.builder(Component.literal(fit(it[1], sw - 10)), btn -> {
-                    addExactName(it[1]);
-                }).bounds(x + 8 + (twoCol ? (i % 2) * (sw + 4) : 0), sy + 6 + (twoCol ? i / 2 : i) * 22, sw, 18).build());
-            }
-            if (more) text(x + 9, sy + 6 + suggRows * 22 + 2, "+" + (sugg.size() - suggN) + " more. Type more letters to narrow it.", GRAY);
-        } else if (!suggNote.isEmpty()) text(x + 9, sy + 4, suggNote, GRAY);
+        int request = ++blockLookup;
+        sugg.clear();
+        suggNote = "Searching…";
+        rebuild();
+        Thread worker = new Thread(() -> {
+            List<String[]> found;
+            String failure = "";
+            try { found = core.items(query, "catalog"); }
+            catch (Exception ex) { found = List.of(); failure = "Could not reach Reclaimed Flip."; }
+            List<String[]> results = found;
+            String error = failure;
+            Minecraft.getInstance().execute(() -> {
+                if (Minecraft.getInstance().gui.screen() != this || !addingBlock || request != blockLookup
+                        || !query.equals(box.getValue().strip())) return;
+                if (addExact) {
+                    String id = query.startsWith("#") ? query.substring(1) : query;
+                    var exactId = results.stream().filter(row -> row[0].equalsIgnoreCase(id)).findFirst();
+                    if (exactId.isPresent()) {
+                        saveBlock(exactId.get()[0], "#");
+                        return;
+                    }
+                    var matches = results.stream().filter(row -> ItemNames.key(row[1]).equals(ItemNames.key(query))).toList();
+                    if (matches.size() == 1) {
+                        saveBlock(matches.getFirst()[0], "#");
+                        return;
+                    }
+                }
+                sugg.clear();
+                sugg.addAll(results);
+                suggNote = !error.isEmpty() ? error : results.isEmpty() ? "No matching item." : "Choose an item, or refine your search.";
+                rebuild();
+            });
+        }, "reclaimedmarket-find-block");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     /** Shortens a name only when it is wider than the box, keeping its ending (the level or number) so nothing can be mistaken for something else. */
@@ -302,59 +514,120 @@ public class SettingsScreen extends Screen {
     /** Shortens a long name in the middle so its ending (such as the level) stays visible. */
     private static String cutMid(String s, int n) { return s.length() <= n ? s : s.substring(0, n - 10) + ".." + s.substring(s.length() - 8); }
 
-    /** Blocks exactly one item by its full name, with the scope and the price limit. */
-    private void addExactName(String name) {
-        String lim = priceText == null ? "" : priceText.trim();
-        if (!lim.isEmpty() && AlertsCore.parseAmount(lim) <= 0) { suggNote = "Price must be like 500k or 5m, or leave it empty."; sugg.clear(); rebuild(); return; }
-        String entry = scopePrefix() + "=" + name.trim() + (lim.isEmpty() ? "" : " under:" + lim.toLowerCase().replace(" ", ""));
-        if (blocks.stream().anyMatch(b -> b.equalsIgnoreCase(entry))) { suggNote = "Already blocked."; sugg.clear(); rebuild(); return; }
-        blocks.add(entry); send("block " + entry);
-        sugg.clear(); suggNote = ""; boxText = ""; priceText = ""; rebuild();
+    private void saveBlock(String name, String rulePrefix) {
+        String word = name.strip();
+        String limit = priceText.strip();
+        if (word.length() < 2 || word.contains("|")) {
+            suggNote = "Enter one item or modifier.";
+        } else if (rulePrefix.equals("with:") && word.toLowerCase(Locale.ROOT).contains("with:")) {
+            suggNote = "Enter the modifier without with:.";
+        } else if (!limit.isEmpty() && AlertsCore.parseAmount(limit) <= 0) {
+            suggNote = "Enter a price such as 500k or leave it empty.";
+        } else {
+            String suffix = limit.isEmpty() ? "" : " under:" + limit.toLowerCase(Locale.ROOT).replace(" ", "");
+            String entry = scopePrefix() + rulePrefix + word + suffix;
+            if (blocks.stream().noneMatch(existing -> existing.equalsIgnoreCase(entry))) {
+                changeBlock(entry, true);
+                return;
+            }
+            suggNote = "Already blocked.";
+        }
+        rebuild();
     }
 
-    /** "Block this item": looks the typed name up. An exact match is blocked at once; otherwise the matches are listed so you click the one you mean. */
-    private void addExact(String word) {
-        final String w = word == null ? "" : word.trim();
-        if (w.length() < 2) { suggNote = "Type the item name first."; sugg.clear(); rebuild(); return; }
-        Thread th = new Thread(() -> {
-            List<String[]> found; String note = "";
-            try { found = core.items(w, scope); } catch (Exception e) { found = new ArrayList<>(); note = "Cannot reach Reclaimed Flip. Is it running?"; }
-            final List<String[]> res = found; final String n0 = note;
-            net.minecraft.client.Minecraft.getInstance().execute(() -> {
-                String[] hit = null; int same = 0;
-                for (String[] it : res) if (AlertsCore.exactName(it[1]).equals(AlertsCore.exactName(w))) { hit = it; same++; }
-                if (same == 1) { addExactName(hit[1]); return; }
-                sugg.clear(); sugg.addAll(res);
-                suggNote = !n0.isEmpty() ? n0 : res.isEmpty() ? "No item called \"" + cut(w, 24) + "\". Check the name." : "Click the exact item you mean:";
+    private void saveModifierBlock(String input) {
+        String value = input.strip();
+        String lower = value.toLowerCase(Locale.ROOT);
+        if (!lower.contains("with:")) {
+            if (!AuctionBlockFields.structured(lower)) {
+                saveBlock(value, "with:");
+                return;
+            }
+            value = "with:" + value;
+        }
+        String[] parts = value.toLowerCase(Locale.ROOT).split("(?<=\\s)with:|^with:", -1);
+        if (parts.length < 2 || value.contains("|") || value.contains(",") || value.contains(" under:")) {
+            suggNote = "Use with: before each modifier and the price box for a coin limit.";
+            rebuild();
+            return;
+        }
+        boolean structured = false;
+        for (int i = 1; i < parts.length; i++) {
+            String term = parts[i].strip();
+            String error = term.isEmpty() ? "Enter a modifier after with:." : AuctionBlockFields.error(term);
+            if (!error.isEmpty()) {
+                suggNote = error;
+                rebuild();
+                return;
+            }
+            structured |= AuctionBlockFields.structured(term);
+        }
+        if (structured && scope.equals("bazaar")) {
+            suggNote = "Select Auction House or Both markets for a build rule.";
+            rebuild();
+            return;
+        }
+        saveBlock(value, "");
+    }
+
+    private void changeBlock(String entry, boolean add) {
+        if (blockBusy) return;
+        blockBusy = true;
+        blockLookup++;
+        if (add) suggNote = "Saving…";
+        else blockNote = "Removing…";
+        rebuild();
+        Thread worker = new Thread(() -> {
+            String actual = null;
+            try {
+                core.command((add ? "block " : "unblock ") + entry);
+                actual = core.shared() ? core.localBlocks.replace("|", "\t") : core.settings().get("blocks");
+            } catch (Exception ignored) { }
+            String saved = actual;
+            Minecraft.getInstance().execute(() -> {
+                blockBusy = false;
+                if (Minecraft.getInstance().gui.screen() != this) return;
+                if (saved != null) loadBlocks(saved);
+                boolean present = blocks.stream().anyMatch(rule -> rule.equalsIgnoreCase(entry));
+                if (saved == null || present != add) {
+                    if (add) suggNote = "Could not save this rule.";
+                    else blockNote = "Could not remove this rule.";
+                } else {
+                    blockNote = add ? "Block added." : "Block removed.";
+                    addingBlock = false;
+                    if (add) blockPage = Integer.MAX_VALUE;
+                }
                 rebuild();
             });
-        }, "reclaimedmarket-block");
-        th.setDaemon(true); th.start();
-    }
-
-    /** Adds a block from the typed word: by name (every item with the word in its name) or by modifier (gear that has it, such as a rune). */
-    private void addBlock(String word, boolean modifier) {
-        String w = word == null ? "" : word.trim();
-        if (w.length() < 2) { suggNote = "Type at least two letters first."; sugg.clear(); rebuild(); return; }
-        if (w.toLowerCase().contains("with:")) { suggNote = "Just type the word, without with:."; sugg.clear(); rebuild(); return; }
-        String lim = priceText == null ? "" : priceText.trim();
-        if (!lim.isEmpty() && AlertsCore.parseAmount(lim) <= 0) { suggNote = "Price must be like 500k or 5m, or leave it empty."; sugg.clear(); rebuild(); return; }
-        String entry = scopePrefix() + (modifier ? "with:" : "") + w + (lim.isEmpty() ? "" : " under:" + lim.toLowerCase().replace(" ", ""));
-        if (blocks.stream().anyMatch(b -> b.equalsIgnoreCase(entry))) { suggNote = "Already blocked."; sugg.clear(); rebuild(); return; }
-        blocks.add(entry); send("block " + entry);
-        sugg.clear(); suggNote = ""; boxText = ""; priceText = ""; rebuild();
+        }, "reclaimedmarket-save-block");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     // ---- Profit tab: the local Bazaar tracker and the on-screen panel. Nothing leaves your PC. ----
     private void initProfitTab() {
         final int x = px();
-        int y = card(56, "Bazaar profit tracker", HEAD + 7 * ROW + 6 * 11 + 30 + PAD), i = 0;
+        addRenderableWidget(Button.builder(Component.literal("Session totals"), btn -> {
+            showingSessionProfit = true;
+            craftNote = "";
+            rebuild();
+        }).bounds(x + PW - 215, 57, 100, 16).build());
+        addRenderableWidget(Button.builder(Component.literal("Bazaar recap"), btn -> {
+            recap = hud.tracker.recap();
+            showingRecap = true;
+            rebuild();
+        }).bounds(x + PW - 109, 57, 100, 16).build());
+        int y = card(56, "Bazaar profit tracker", HEAD + 8 * ROW + 6 * 11 + 30 + PAD), i = 0;
         row(y, i++, "Tracker", "Reads Bazaar lines in your chat. Local only", onOff(hud.trackOn()), btn -> { hud.setTrack(!hud.trackOn()); btn.setMessage(Component.literal(onOff(hud.trackOn()))); });
+        y += ROW; row(y, i++, "Selling", "Choose Other stock for minion or farm sales", saleMode(), btn -> {
+            hud.setMatchPurchases(!hud.matchPurchases());
+            btn.setMessage(Component.literal(saleMode()));
+        });
         y += ROW; row(y, i++, "Panel on screen", "Shows session profit while you play", onOff(hud.hudOn()), btn -> { hud.setHud(!hud.hudOn()); btn.setMessage(Component.literal(onOff(hud.hudOn()))); });
         y += ROW; row(y, i++, "Panel corner", "Where the panel sits", BzHud.CORNERS[hud.corner()], btn -> { hud.nextCorner(); btn.setMessage(Component.literal(BzHud.CORNERS[hud.corner()])); });
         y += ROW; row(y, i++, "Panel parts", "Choose what the panel shows", "Edit", btn -> { pickingParts = true; rebuild(); });
         y += ROW; row(y, i++, "New session", "Starts the session numbers from zero", "Reset", btn -> { hud.newSession(); rebuild(); });
-        y += ROW; row(y, i++, "Share session", "Off by default. Sends only profit, flips and time", onOff(hud.shareOn()), btn -> { hud.setShare(!hud.shareOn()); btn.setMessage(Component.literal(onOff(hud.shareOn()))); });
+        y += ROW; row(y, i++, "Share session", "Shares your tracked Bazaar and craft totals", onOff(hud.shareOn()), btn -> { hud.setShare(!hud.shareOn()); btn.setMessage(Component.literal(onOff(hud.shareOn()))); });
         y += ROW; text(x + 9, y + 6, "Mod key", GRAY);
         final EditBox keyBox = new EditBox(this.font, x + 70, y + 2, PW - 8 - 70 - 66, 18, Component.literal("Mod key from your account page"));
         keyBox.setMaxLength(80); keyBox.setHint(Component.literal(hud.hasKey() ? "saved, ends in " + hud.keyTail() : "paste your key")); addRenderableWidget(keyBox);
@@ -362,17 +635,97 @@ public class SettingsScreen extends Screen {
         y += ROW + 4;
         final long now = System.currentTimeMillis();
         final BzTracker t = hud.tracker;
+        final SessionProfit.Totals totals = hud.sessionTotals();
+        double hours = Math.max(1000L, now - t.sessionStart()) / 3_600_000.0;
         final String[][] lines = {
-                {"Session profit", BzHud.coins(t.sessionProfit())}, {"Per hour", BzHud.coins(t.perHour(now))},
-                {"Flips this session", String.valueOf(t.sessionFlips())}, {"All time", BzHud.coins(t.allTimeProfit())},
-                {"Sales not matched", t.unmatched() + (t.unmatched() > 0 ? " (bought before tracking)" : "")}};
+                {"Session flip profit", BzHud.coins(totals.coins())}, {"Per hour", BzHud.coins(totals.coins() / hours)},
+                {"Flips this session", String.valueOf(totals.flips())}, {"All-time Bazaar", BzHud.coins(t.allTimeProfit())},
+                {"Other sale proceeds", BzHud.coins(t.otherProceeds())}};
         for (int k = 0; k < lines.length; k++) {
             text(x + 9, y + k * 11, lines[k][0], GRAY);
             text(x + 120, y + k * 11, lines[k][1], lines[k][1].startsWith("-") ? 0xFFFF8A80 : WHITE);
         }
         y += lines.length * 11 + 6;
-        text(x + 9, y, "Profit counts coins exactly as your chat shows them.", GRAY);
-        addRenderableWidget(Button.builder(Component.literal("Erase history"), btn -> { hud.tracker.clearAll(System.currentTimeMillis()); rebuild(); }).bounds(x + PW - 8 - 96, y + 12, 96, 16).build());
+        text(x + 9, y, "Instant sells match unused buy orders claimed this session.", GRAY);
+        addRenderableWidget(Button.builder(Component.literal("Erase history"), btn -> { hud.clearHistory(); rebuild(); }).bounds(x + PW - 8 - 96, y + 12, 96, 16).build());
+    }
+
+    private void initSessionProfit(int cx) {
+        header(cx, "Session profit");
+        int x = px(), y = card(36, "Completed flips", 153);
+        deco.add(g -> {
+            SessionProfit.Totals totals = hud.sessionTotals();
+            SessionProfit.Auction auction = totals.auction();
+            g.text(font, "Bazaar: " + BzHud.coins(totals.bazaar()), x + 9, y + 2, WHITE);
+            g.text(font, fit("Craft: " + BzHud.coins(totals.craft()) + " (" + totals.craftFlips() + " sales, "
+                    + String.format(java.util.Locale.ROOT, "%,.0f", hud.tracker.pendingCraftUnits())
+                    + " units awaiting sale)", PW - 18), x + 9, y + 14, WHITE);
+            String amount = auction.available() ? BzHud.coins(auction.coins()) + " (" + auction.flips() + " matched)" : auction.status();
+            if (auction.available() && auction.untracked() > 0) amount += " · " + auction.untracked() + " missing cost";
+            g.text(font, fit("Auction: " + amount, PW - 18), x + 9, y + 26, WHITE);
+            g.text(font, "Total: " + BzHud.coins(totals.coins()) + " (" + totals.flips() + " flips)", x + 9, y + 36, WHITE);
+        });
+        addRenderableWidget(Button.builder(Component.literal("Auction tracking: " + onOff(hud.auctionProfitOn())), btn -> {
+            hud.setAuctionProfit(!hud.auctionProfitOn());
+            btn.setMessage(Component.literal("Auction tracking: " + onOff(hud.auctionProfitOn())));
+        }).bounds(x + 9, y + 49, 143, 18).build());
+        text(x + 165, y + 54, "History: /rm auctionhistory", GRAY);
+        text(x + 9, y + 66, "/craft and Supercraft track paid costs when sold.", GRAY);
+        text(x + 9, y + 80, "Log other craft sales manually using proceeds after fees.", GRAY);
+        EditBox cost = craftAmount(x + 9, y + 94, "Ingredient cost");
+        EditBox proceeds = craftAmount(x + 129, y + 94, "Net sale proceeds");
+        addRenderableWidget(Button.builder(Component.literal("Log craft"), btn -> {
+            double paid = AlertsCore.parseAmount(cost.getValue());
+            double received = AlertsCore.parseAmount(proceeds.getValue());
+            if (paid < 0 || received < 0) {
+                craftNote = "Enter both amounts, for example 500k and 750k.";
+                return;
+            }
+            hud.profit.recordCraft(paid, received);
+            craftNote = "Craft recorded: " + BzHud.coins(received - paid) + " coins.";
+            cost.setValue("");
+            proceeds.setValue("");
+        }).bounds(x + 262, y + 94, 88, 18).build());
+        deco.add(g -> g.text(font, craftNote, x + 9, y + 117, GOLD));
+        addRenderableWidget(Button.builder(Component.literal("Back"), btn -> {
+            showingSessionProfit = false;
+            rebuild();
+        }).bounds(cx - 50, this.height - 26, 100, 20).build());
+    }
+
+    private EditBox craftAmount(int x, int y, String label) {
+        EditBox input = new EditBox(font, x, y, 112, 18, Component.literal(label));
+        input.setMaxLength(20);
+        input.setHint(Component.literal(label));
+        return addRenderableWidget(input);
+    }
+
+    private String saleMode() { return hud.matchPurchases() ? "Purchases" : "Other stock"; }
+
+    private void initRecap(int cx) {
+        header(cx, "Bazaar session recap");
+        int x = px(), y = card(37, "Sales matched against your purchases", 150);
+        String units = new java.text.DecimalFormat("#,##0.##").format(recap.estimatedUnits());
+        String[][] lines = {
+                {"Realized profit", BzHud.coins(recap.actualProfit())},
+                {"Fully matched sales", String.valueOf(recap.matched())},
+                {"Partly matched sales", String.valueOf(recap.partial())},
+                {"Unmatched sales", String.valueOf(recap.unmatched())},
+                {"Other sale proceeds", BzHud.coins(recap.otherProceeds())},
+                {"Units with an alert estimate", units},
+                {"Estimated profit on those units", recap.estimatedUnits() > 0 ? BzHud.coins(recap.estimatedProfit()) : "Unavailable"},
+                {"Realized profit on those units", recap.estimatedUnits() > 0 ? BzHud.coins(recap.actualOnEstimatedUnits()) : "Unavailable"}
+        };
+        for (int i = 0; i < lines.length; i++) {
+            text(x + 9, y + i * 13, lines[i][0], GRAY);
+            text(x + 210, y + i * 13, lines[i][1], WHITE);
+        }
+        text(x + 9, y + 106, "Estimates use fresh alerts saved locally when you bought.", GRAY);
+        text(x + 9, y + 118, "Other proceeds show coins received with no cost deducted.", GRAY);
+        addRenderableWidget(Button.builder(Component.literal("Back"), btn -> {
+            showingRecap = false;
+            rebuild();
+        }).bounds(cx - 50, this.height - 26, 100, 20).build());
     }
 
     // ---- Search tab: find any item and see what Reclaimed Flip knows about it. Display only. ----
@@ -526,22 +879,18 @@ public class SettingsScreen extends Screen {
     private void initClickPicker(int cx) {
         header(cx, "What happens when you click an alert");
         String[][] opts = {
-                {"fill", "Fill command (safest)", "Puts the command in your chat box. You press Enter."},
-                {"open", "Open page", "Opens Reclaimed Flip in your browser."},
-                {"run", "Run on click (warning)", "Sends the command to the server when you click."}};
-        int y = 44;
+                {"market", "Click to open", "Click an alert to open it in game."},
+                {"fill", "Fill command", "Click an alert to put the command in chat."},
+                {"open", "Open page", "Opens Reclaimed Flip in your browser."}};
+        int y = 38;
+        int step = Math.min(42, Math.max(32, (height - 64) / opts.length));
         for (String[] o : opts) {
             final String mode = o[0];
             addRenderableWidget(Button.builder(Component.literal((core.click.equals(mode) ? "> " : "") + o[1]), btn -> {
-                if (mode.equals("run")) {
-                    pickingClick = false;
-                    Msg.openScreen(net.minecraft.client.Minecraft.getInstance(), net.minecraft.client.Minecraft.getInstance().gui, new ConfirmRunScreen(core, s));
-                    return;
-                }
-                core.setClick(mode, false); pickingClick = false; rebuild();
+                core.setClick(mode); pickingClick = false; rebuild();
             }).bounds(cx - 130, y, 260, 20).build());
             text(cx - 128, y + 24, o[2], GRAY);
-            y += 50;
+            y += step;
         }
         addRenderableWidget(Button.builder(Component.literal("Back"), btn -> { pickingClick = false; rebuild(); }).bounds(cx - 50, this.height - 26, 100, 20).build());
     }

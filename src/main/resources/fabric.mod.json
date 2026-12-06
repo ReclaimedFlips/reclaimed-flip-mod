@@ -1,15 +1,16 @@
 {
   "schemaVersion": 1,
   "id": "reclaimedmarketalerts",
-  "version": "0.8.1",
+  "version": "${version}",
   "name": "Reclaimed Flip Alerts",
-  "description": "Display only. Shows flips found by Reclaimed Flip on your own PC, in chat and above the hotbar.",
+  "description": "Shows Reclaimed Flip alerts and includes an optional shortcut to view an auction listing.",
   "authors": ["ReclaimedSonder"],
-  "license": "MIT",
+  "license": "LicenseRef-ReclaimedFlip",
   "environment": "client",
   "entrypoints": {
     "client": ["com.reclaimedmarket.alerts.ReclaimedAlertsClient"]
   },
+  "mixins": ["reclaimedmarketalerts.craft.mixins.json"],
   "depends": {
     "fabricloader": ">=0.19.0",
     "minecraft": "~26.3",

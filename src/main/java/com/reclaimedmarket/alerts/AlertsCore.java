@@ -1,5 +1,8 @@
 package com.reclaimedmarket.alerts;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -13,7 +16,11 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.HashSet;
 import java.util.Properties;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Pattern;
 
 /**
  * Everything the mod does that is not Minecraft: ask Reclaimed Flip (running on THIS PC) for new alerts, format them,
@@ -28,20 +35,26 @@ public final class AlertsCore {
         void bar(String text);                        // a short line above the hotbar
     }
 
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+    static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+
+    private static final Pattern AUCTION_COMMAND = Pattern.compile(
+            "/viewauction (?:[0-9a-fA-F]{32}|[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})");
+
+    private static final Pattern MARKET_SEARCH = Pattern.compile("/(?:bz|ahs) [^\\p{C}\\p{Zl}\\p{Zp}§]{1,120}");
 
     public static final String DEFAULT_URL = "https://reclaimedflip.com";
     public String base = DEFAULT_URL;
     public boolean chat = true, bar = true, tips = true;
-    public int maxPerPoll = 3, pollSeconds = 2;
-    /** What clicking an alert does: "fill" (puts the command in your chat box, you press Enter), "open" (opens the app page) or "run" (sends the command). */
-    public String click = "fill";
-    public boolean ackRun = false, seenNotice = false;
+    public int maxPerPoll = 3, pollSeconds = 1;
+    /** "market" opens in game, "fill" fills chat, and "open" opens the website. */
+    public volatile String click = "market";
+    public boolean seenNotice = false;
     // Your own alert filters. They apply when the mod uses the shared server (reclaimedflip.com), whose settings nobody can change from here.
-    public boolean alertsOn = true, kBz = true, kAh = true, kCrb = true, kCra = true;
+    public boolean alertsOn = true, kBz = true, kCrb = true;
+    public volatile boolean kAh, kCra, kBid;
     public double minProfit = 0, minAhProfit = 0, purse = 0; public int minConf = 0;   // purse: coins you can spend on one flip. Alerts stay off until it is set.
     private boolean warnedPurse = false;
-    public String localBlocks = "";                    // names to hide, separated by |
+    public volatile String localBlocks = "";                    // names to hide, separated by |
 
     private final Output out;
     private final Path configFile;
@@ -50,6 +63,29 @@ public final class AlertsCore {
     private int failStreak = 0;                 // checks that failed in a row
     private long lastWarnAt = 0;                // when the last "cannot reach" line was shown
     private volatile boolean running = false;
+    private record FeedStatus(boolean reachable, boolean on, long age, long checkedAt, boolean ready, List<String[]> candidates) {}
+    private volatile FeedStatus feedStatus = new FeedStatus(true, false, -1, 0, false, List.of());
+    private long nextStatusPoll;
+    private long retryDelayMillis;
+    private BzTracker tracker;
+
+    void trackEstimates(BzTracker tracker) { this.tracker = tracker; }
+
+    String alertStatus() {
+        if (shared() && !purseSet()) return "Set your purse to start alerts.";
+        if (shared() && !alertsOn) return "Alerts are off. Turn them on in Alerts.";
+        FeedStatus feed = feedStatus;
+        if (!feed.reachable()) return "Cannot reach the alert feed.";
+        if (feed.checkedAt() == 0) return "Checking the alert feed…";
+        if (!feed.on()) return "The server has paused alerts.";
+        if (feed.age() == -2) return "Alerts on. This server does not report feed status.";
+        if (!feed.ready() || feed.age() < 0) return "Alerts on. Waiting for Bazaar data.";
+        if (feed.age() + Math.max(0, System.currentTimeMillis() - feed.checkedAt()) / 1000 >= 120)
+            return "Bazaar prices are stale. Bazaar alerts are paused.";
+        return feed.candidates().stream().anyMatch(f -> !shared() || passes(f))
+                ? "Alerts on. Flips match your filters."
+                : "Alerts on. No flips match your filters.";
+    }
 
     public AlertsCore(Output out, Path configFile) {
         this.out = out; this.configFile = configFile; load();
@@ -66,18 +102,23 @@ public final class AlertsCore {
         bar = Boolean.parseBoolean(p.getProperty("bar", "true"));
         tips = Boolean.parseBoolean(p.getProperty("tips", "true"));
         maxPerPoll = clamp(p.getProperty("maxPerPoll", "3"), 1, 10, 3);
-        pollSeconds = clamp(p.getProperty("pollSeconds", "2"), 1, 60, 2);
-        if (p.getProperty("configVersion") == null && pollSeconds == 5) pollSeconds = 2;   // older default was 5 seconds
-        String c = p.getProperty("click", "fill").trim().toLowerCase();
-        click = c.equals("open") || c.equals("run") ? c : "fill";
-        ackRun = Boolean.parseBoolean(p.getProperty("ackRun", "false"));
+        pollSeconds = clamp(p.getProperty("pollSeconds", "1"), 1, 60, 1);
+        if (shared() && !p.containsKey("fastAlertDefaults")
+                && (pollSeconds == 2 || p.getProperty("configVersion") == null && pollSeconds == 5)) pollSeconds = 1;
+        String c = p.getProperty("click", "market").trim().toLowerCase(Locale.ROOT);
+        click = clickMode(c);
         seenNotice = Boolean.parseBoolean(p.getProperty("seenNotice", "false"));
         alertsOn = Boolean.parseBoolean(p.getProperty("alertsOn", "true"));
-        kBz = Boolean.parseBoolean(p.getProperty("kBz", "true")); kAh = Boolean.parseBoolean(p.getProperty("kAh", "true"));
-        kCrb = Boolean.parseBoolean(p.getProperty("kCrb", "true")); kCra = Boolean.parseBoolean(p.getProperty("kCra", "true"));
-        minProfit = p.containsKey("profitUnit") ? parseDouble(p.getProperty("minProfit", "0"), 0) : 0;   // an older config held a whole-batch amount: start again from Any minAhProfit = parseDouble(p.getProperty("minAhProfit", "0"), 0);
+        kBz = Boolean.parseBoolean(p.getProperty("kBz", "true"));
+        kCrb = Boolean.parseBoolean(p.getProperty("kCrb", "true"));
+        // Older shared-server configs saved true even before users could receive Auction House alerts.
+        boolean auctionDefaultsApplied = Boolean.parseBoolean(p.getProperty("auctionDefaultsApplied", "false"));
+        kAh = auctionDefaultsApplied && Boolean.parseBoolean(p.getProperty("kAh", "false"));
+        kCra = auctionDefaultsApplied && Boolean.parseBoolean(p.getProperty("kCra", "false"));
+        kBid = Boolean.parseBoolean(p.getProperty("kBid", "false"));
+        minProfit = p.containsKey("profitUnit") ? parseDouble(p.getProperty("minProfit", "0"), 0) : 0;   // an older config held a whole-batch amount: start again from Any
+        minAhProfit = parseDouble(p.getProperty("minAhProfit", "0"), 0);
         minConf = clamp(p.getProperty("minConf", "0"), 0, 100, 0); purse = parseDouble(p.getProperty("purse", "0"), 0); localBlocks = p.getProperty("blocks", "");
-        if (click.equals("run") && !ackRun) click = "fill";      // run on click only counts after the warning was confirmed
         save();
     }
 
@@ -85,25 +126,37 @@ public final class AlertsCore {
         try { return Math.max(lo, Math.min(hi, Integer.parseInt(s.trim()))); } catch (NumberFormatException e) { return def; }
     }
 
-    private void save() {
+    private synchronized void save() {
         Properties p = new Properties();
         p.setProperty("url", base); p.setProperty("chat", String.valueOf(chat)); p.setProperty("bar", String.valueOf(bar)); p.setProperty("tips", String.valueOf(tips));
         p.setProperty("maxPerPoll", String.valueOf(maxPerPoll)); p.setProperty("pollSeconds", String.valueOf(pollSeconds));
-        p.setProperty("click", click); p.setProperty("ackRun", String.valueOf(ackRun)); p.setProperty("seenNotice", String.valueOf(seenNotice)); p.setProperty("alertsOn", String.valueOf(alertsOn)); p.setProperty("kBz", String.valueOf(kBz)); p.setProperty("kAh", String.valueOf(kAh)); p.setProperty("kCrb", String.valueOf(kCrb)); p.setProperty("kCra", String.valueOf(kCra));
+        p.setProperty("click", click); p.setProperty("seenNotice", String.valueOf(seenNotice)); p.setProperty("alertsOn", String.valueOf(alertsOn)); p.setProperty("kBz", String.valueOf(kBz)); p.setProperty("kAh", String.valueOf(kAh)); p.setProperty("kCrb", String.valueOf(kCrb)); p.setProperty("kCra", String.valueOf(kCra));
         p.setProperty("profitUnit", "2"); p.setProperty("minProfit", String.valueOf(minProfit)); p.setProperty("minAhProfit", String.valueOf(minAhProfit)); p.setProperty("minConf", String.valueOf(minConf)); p.setProperty("purse", String.valueOf(purse)); p.setProperty("blocks", localBlocks);
         p.setProperty("configVersion", "3");
+        if (shared()) p.setProperty("fastAlertDefaults", "true");
+        p.setProperty("auctionDefaultsApplied", "true");
+        p.setProperty("kBid", String.valueOf(kBid));
         try (OutputStream o = Files.newOutputStream(configFile)) { p.store(o, "Reclaimed Flip Alerts. url is where prices come from: https://reclaimedflip.com by default, or http://127.0.0.1:8765 for Reclaimed Flip running on this PC."); } catch (IOException ignored) { }
     }
 
-    /** Change what clicking an alert does. "run" is only accepted from the menu, after its warning screen was confirmed. */
-    public synchronized void setClick(String mode, boolean confirmedRun) {
-        if (mode.equals("run")) { if (!confirmedRun) return; ackRun = true; click = "run"; }
-        else click = mode.equals("open") ? "open" : "fill";
+    public synchronized void setClick(String mode) {
+        click = clickMode(mode);
         save();
     }
 
+    private static String clickMode(String mode) {
+        return switch (mode) {
+            case "fill", "open" -> mode;
+            default -> "market";
+        };
+    }
+
     public static String clickLabel(String mode) {
-        switch (mode) { case "open": return "Open page"; case "run": return "Run on click"; default: return "Fill command"; }
+        return switch (mode) {
+            case "fill" -> "Fill command";
+            case "open" -> "Open page";
+            default -> "Click to open";
+        };
     }
 
     // ---- your own filters (shared server) ----
@@ -113,25 +166,30 @@ public final class AlertsCore {
     private boolean passes(String[] f) {
         String k = f[1];
         if (k.equals("bazaar") && !kBz) return false;
-        if (k.equals("auction") && !kAh) return false;
+        boolean auction = k.equals("auction") || k.equals("gear");
+        if (auction && !kAh) return false;
         if (k.equals("craft_bz") && !kCrb) return false;
         if (k.equals("craft_ah") && !kCra) return false;
         boolean bzKind = k.equals("bazaar") || k.equals("craft_bz");
-        double profit = parseDouble(bzKind && f.length > 7 ? f[7] : f[3], 0);      // the profit on one item for the Bazaar, the profit of the one item for the Auction
+        double profit = parseDouble((bzKind || f[0].equals("preview")) && f.length > 7 ? f[7] : f[3], 0);      // the profit on one item for the Bazaar, the profit of the one item for the Auction
         if ((k.equals("bazaar") || k.equals("craft_bz")) && profit < minProfit) return false;
-        if ((k.equals("auction") || k.equals("craft_ah")) && profit < minAhProfit) return false;
+        if ((auction || k.equals("craft_ah")) && profit < minAhProfit) return false;
         if (parseLong(f[4], 0) < minConf) return false;
         if (purse > 0 && f.length > 8 && parseDouble(f[8], 0) > purse) return false;   // costs more than your purse
-        String nm = f[2].toLowerCase();
+        String nm = ItemNames.key(f[2]);
         double price = f.length > 8 ? parseDouble(f[8], -1) : -1;
-        for (String b : localBlocks.split("\\|")) if (blockHits(b, k, nm, price)) return false;
+        int itemColumn = f[0].equals("preview") ? 10 : 9;
+        String itemId = f.length > itemColumn ? f[itemColumn].toLowerCase(java.util.Locale.ROOT) : "";
+        String fields = f.length > itemColumn + 1 ? f[itemColumn + 1] : "";
+        var build = AuctionBlockFields.Build.parse(fields);
+        for (String b : localBlocks.split("\\|")) if (blockHits(b, k, nm, price, itemId, build)) return false;
         return true;
     }
 
     /** One block entry against one alert. Understands a bazaar: or auction: start, #ITEM_ID, plain words in the name, and "with:" rules that look for words in the item's description
      *  (reforge, stars, recomb, books, ultimate enchant, gems, runes, skins). A rule like sharpness>=6 works when the description shows a number next to the word. */
-    private static boolean blockHits(String raw, String kind, String nm, double price) {
-        String b = raw == null ? "" : raw.trim().toLowerCase();
+    private static boolean blockHits(String raw, String kind, String nm, double price, String itemId, AuctionBlockFields.Build build) {
+        String b = raw == null ? "" : raw.trim().toLowerCase(java.util.Locale.ROOT);
         if (b.isEmpty()) return false;
         java.util.regex.Matcher um = java.util.regex.Pattern.compile("\\s+under:(\\S+)$").matcher(b);      // "... under:5m": only block when the price is below that
         if (um.find()) {
@@ -145,35 +203,45 @@ public final class AlertsCore {
         else if (b.startsWith("auction:")) { if (bz) return false; b = b.substring(8).trim(); }
         if (b.isEmpty()) return false;
         int w = b.indexOf("with:");
-        if (w < 0) return itemHit(b, nm);
+        if (w < 0) return itemHit(b, nm, itemId);
         String item = b.substring(0, w).trim();
-        if (!item.isEmpty() && !itemHit(item, nm)) return false;
+        if (!item.isEmpty() && !itemHit(item, nm, itemId)) return false;
         boolean any = false;
         for (String c : b.substring(w).split("with:")) {
             c = c.trim().replace('_', ' ');
             if (c.isEmpty()) continue;
             any = true;
-            if (!condHit(c, nm)) return false;
+            if (AuctionBlockFields.structured(c)) {
+                if (bz || !AuctionBlockFields.matches(c, build)) return false;
+            } else if (!condHit(c, nm)) return false;
         }
         return any;
     }
 
     /** An item's own name for exact blocking: lower case, without a "(description)" tail, a [Lvl 10] start or star marks. "Ice Rune I" and "Ice Rune II" stay different. */
     public static String exactName(String s) {
-        String t = s == null ? "" : s.toLowerCase();
+        String t = ItemNames.key(s);
         int p = t.indexOf(" ("); if (p > 0) t = t.substring(0, p);
         t = t.replaceAll("^\\[lvl \\d+\\]\\s*", "").replaceAll("[\\u272a\\u278a-\\u278e\\s]+$", "");
         return t.trim();
     }
 
-    private static boolean itemHit(String item, String nm) {
+    private static boolean itemHit(String item, String nm, String itemId) {
         if (item.startsWith("=")) return exactName(nm).equals(exactName(item.substring(1)));      // exactly this item, not others that share words with it
-        if (item.startsWith("#")) {                                   // an exact item picked from the list: match its name
-            String[] seg = item.substring(1).split(";");
+        if (item.startsWith("#")) {
+            String blockedId = item.substring(1);
+            if (!itemId.isEmpty()) {
+                if (itemId.equals(blockedId) || itemId.startsWith(blockedId + ";")) return true;
+                String book = "enchanted_book;";
+                return itemId.startsWith(book)
+                        && blockedId.equals("enchantment_" + itemId.substring(book.length()).replace(';', '_'));
+            }
+            // Legacy servers only include the display name.
+            String[] seg = blockedId.split(";");
             String id = seg[0].equals("pet") && seg.length > 1 ? seg[1] : seg[0];
-            return nm.contains(id.replace('_', ' '));
+            return nm.contains(ItemNames.key(id.replace('_', ' ')));
         }
-        return nm.contains(item);
+        return nm.contains(ItemNames.key(item));
     }
 
     private static boolean condHit(String c, String nm) {
@@ -206,7 +274,7 @@ public final class AlertsCore {
     }
 
     /** /rm commands for the shared server. Everything here is stored on your PC only and changes nothing on the server. */
-    private List<String> localCommand(String cmd, String arg, List<String> res) {
+    private synchronized List<String> localCommand(String cmd, String arg, List<String> res) {
         switch (cmd) {
             case "purse": {
                 if (arg.isEmpty()) { res.add(purse > 0 ? "Your purse: " + shortNum(purse) + ". Change it with /rm purse 20m (k, m and b work, any amount)." : "Your purse is not set. Type /rm purse 50m (any amount, k, m and b work). Alerts stay off until you do."); return res; }
@@ -230,14 +298,20 @@ public final class AlertsCore {
                 catch (Exception e) { res.add("Use a number from 0 to 100, for example /rm conf 60."); }
                 return res;
             }
-            case "bazaar": case "auction": case "craftbz": case "craftah": {
+            case "bazaar": case "auction": case "craftbz": case "craftah": case "bids": {
                 if (!arg.equals("on") && !arg.equals("off")) { res.add("Use /rm " + cmd + " on or /rm " + cmd + " off."); return res; }
                 boolean v = arg.equals("on");
-                if (cmd.equals("bazaar")) kBz = v; else if (cmd.equals("auction")) kAh = v; else if (cmd.equals("craftbz")) kCrb = v; else kCra = v;
+                if (cmd.equals("bazaar")) kBz = v; else if (cmd.equals("auction")) kAh = v; else if (cmd.equals("craftbz")) kCrb = v; else if (cmd.equals("bids")) kBid = v; else kCra = v;
                 save(); res.add(cmd + " alerts " + arg + "."); return res;
             }
             case "block": {
                 if (arg.isEmpty()) { res.add("Use /rm block followed by part of an item name, for example /rm block seeds."); return res; }
+                if (arg.equalsIgnoreCase("import") || arg.regionMatches(true, 0, "import ", 0, 7)) {
+                    int added = addLocalBlocks(BlockListShare.rules(arg.substring(6), "[;|]"));
+                    res.add(added == 0 ? "No new entries. Open /rm blocks and use Import list for a shared list."
+                            : "Added " + added + " blocked entries. Open Blocked items in /rm menu to review.");
+                    return res;
+                }
                 boolean have = false;
                 for (String e : localBlocks.split("\\|")) if (e.trim().equalsIgnoreCase(arg)) have = true;      // exact entry, so "rune" and "with:rune" can both be blocked
                 if (!have) localBlocks = localBlocks.isEmpty() ? arg : localBlocks + "|" + arg;
@@ -251,10 +325,10 @@ public final class AlertsCore {
             case "blocked": case "blocklist":
                 res.add("Blocked: " + (localBlocks.isBlank() ? "nothing" : localBlocks.replace("|", ", "))); return res;
             case "status": case "help": case "":
-                res.add("Alerts " + (alertsOn ? "on" : "off") + ". Bazaar " + (kBz ? "on" : "off") + ", Auction " + (kAh ? "on" : "off") + ", Crafts (Bazaar) " + (kCrb ? "on" : "off") + ", Crafts (Auction) " + (kCra ? "on" : "off") + ".");
+                res.add(alertStatus());
                 res.add("Purse: " + (purse > 0 ? shortNum(purse) : "not set (alerts are off until you set it: /rm purse 50m)") + ".");
                 res.add("Smallest profit: Bazaar " + shortNum(minProfit) + ", Auction " + shortNum(minAhProfit) + ". Lowest confidence: " + minConf + ".");
-                res.add("Commands: /rm on|off, purse, profit, ahprofit, conf, bazaar|auction|craftbz|craftah on|off, block, unblock, blocked, find, stats, chat, bar, tips, click, menu.");
+                res.add("Commands: /rm on|off, purse, profit, ahprofit, conf, bazaar|auction|bids|craftbz|craftah on|off, block, unblock, blocked, blocks, find, stats, chat, bar, tips, click, alerts, menu, dev.");
                 return res;
             default:
                 res.add("That setting is fixed on the shared server (reclaimedflip.com). To change it, run your own Reclaimed Flip and set url=http://127.0.0.1:8765 in the mod config.");
@@ -286,56 +360,131 @@ public final class AlertsCore {
     /** One check. Returns how many new alerts were shown (or counted when the world is not loaded). */
     public int pollOnce() {
         String body;
-        try { body = get("/api/alerts/mod?v=2&since=" + since); }
-        catch (Exception e) {
-            failStreak++;                          // one slow or failed check is normal (a server restart, a network blip): only warn after several in a row, and at most once every 10 minutes
+        long now = System.currentTimeMillis();
+        boolean checkStatus = now >= nextStatusPoll;
+        if (checkStatus) nextStatusPoll = now + 20_000;
+        boolean wait = shared() && since >= 0 && !checkStatus;
+        try {
+            body = get("/api/alerts/mod?v=2&ids=1&since=" + since + (checkStatus ? "&status=1" : "")
+                    + (shared() && (kAh || kCra) ? "&auction=1" : "") + (wait ? "&wait=1" : ""),
+                    wait ? 17 : 5);
+        } catch (Exception e) {
+            nextStatusPoll = 0;
+            failStreak++;
+            retryDelayMillis = e instanceof RateLimited limit
+                    ? limit.delayMillis
+                    : Math.min(30_000L, 1_000L << Math.min(failStreak, 5));
+            if (failStreak >= 2) feedStatus = new FeedStatus(false, false, -1, 0, false, List.of());                          // one slow or failed check is normal (a server restart, a network blip): only warn after several in a row, and at most once every 10 minutes
             if (!warnedDown && failStreak >= 4 && System.currentTimeMillis() - lastWarnAt > 600_000L && out.ready()) { out.say("Cannot reach Reclaimed Flip (" + base + "), so alerts are paused. They resume by themselves when it is reachable again."); warnedDown = true; lastWarnAt = System.currentTimeMillis(); }
             wasConnected = false; return 0;
         }
         failStreak = 0;
+        retryDelayMillis = 0;
         if (warnedDown) { warnedDown = false; if (out.ready()) out.say("Connected to Reclaimed Flip again."); }
         String[] lines = body.split("\n");
         if (lines.length == 0 || !lines[0].startsWith("latest\t")) return 0;
         String[] head = lines[0].split("\t");
         long latest; try { latest = Long.parseLong(head[1]); } catch (Exception e) { return 0; }
-        boolean on = head.length > 2 && head[2].equals("on") && (!shared() || (alertsOn && purse > 0));
+        boolean serverOn = head.length > 2 && head[2].equals("on");
+        if (checkStatus) updateFeedStatus(head, lines, serverOn, now);
+        FeedStatus current = feedStatus;
+        boolean staleBazaar = current.checkedAt() != 0 && current.age() >= 0
+                && current.age() + Math.max(0, now - current.checkedAt()) / 1000 >= 120;
+        boolean on = serverOn && (!shared() || (alertsOn && purse > 0));
         if (shared() && purse <= 0 && !warnedPurse && out.ready()) { warnedPurse = true; out.say("Reclaimed Flip alerts are waiting for your purse. Type /rm purse 50m (any amount you can spend on one flip; k, m and b work) or open /rm menu."); }
         if (!wasConnected) { wasConnected = true; if (since < 0) { since = latest; return 0; } }
         if (latest < since) { since = latest; return 0; }          // the alert list was cleared
         List<String[]> items = new ArrayList<>();
-        for (int i = 1; i < lines.length; i++) { String[] f = lines[i].split("\t", 9); if (f.length >= 6 && (!shared() || passes(f))) items.add(f); }
-        if (items.isEmpty()) { since = Math.max(since, latest); return 0; }
+        int eventCount = 0;
+        long lastEvent = since;
+        for (int i = 1; i < lines.length; i++) {
+            if (lines[i].startsWith("preview\t")) continue;
+            String[] row = lines[i].split("\t", -1);
+            if (row.length < 6) continue;
+            eventCount++;
+            lastEvent = Math.max(lastEvent, parseLong(row[0], lastEvent));
+            boolean bazaar = row[1].equals("bazaar") || row[1].equals("craft_bz");
+            if ((!staleBazaar || !bazaar) && (!shared() || passes(row))) items.add(row);
+        }
+        since = eventCount == 30 ? lastEvent : Math.max(lastEvent, latest);
+        if (items.isEmpty()) return 0;
         if (on && out.ready() && !seenNotice) {
             seenNotice = true; save();
             out.say("This is an unofficial mod. It only shows flips from Reclaimed Flip (" + (base.equals(DEFAULT_URL) ? "reclaimedflip.com" : base) + ").");
             out.say("Hypixel does not list it as an approved mod, and unlisted mods count as disallowed by default. Use it at your own risk.");
-            out.say("Clicking an alert only fills a command into your chat box. You press Enter yourself. Type /rm menu to change this.");
+            out.say("Open chat to click an alert. Set Click to open or Fill command in /rm menu.");
             out.say("Opening an auction or the Bazaar from anywhere needs a Booster Cookie. Without one, go to the Hub's Auction House first.");
         }
         int shown = 0;
         for (String[] f : items) {
-            since = Math.max(since, parseLong(f[0], since));
             if (!on || !out.ready()) continue;
             if (shown < maxPerPoll) { show(f); shown++; }
         }
-        since = Math.max(since, latest);
         int extra = items.size() - shown;
         if (on && out.ready() && extra > 0) out.say("+" + extra + " more flip" + (extra == 1 ? "" : "s") + ". See the Alerts tab in Reclaimed Flip.");
         return items.size();
     }
 
+    private void updateFeedStatus(String[] header, String[] lines, boolean serverOn, long now) {
+        long age = -2;
+        boolean ready = false;
+        for (int i = 3; i < header.length; i++) {
+            String field = header[i];
+            if (field.startsWith("bazaar_age=")) age = parseLong(field.substring("bazaar_age=".length()), -1);
+            if (field.equals("feed_ready=1")) ready = true;
+        }
+        if (age == -2) {
+            feedStatus = new FeedStatus(true, serverOn, -2, now, false, List.of());
+            return;
+        }
+        List<String[]> candidates = new ArrayList<>();
+        for (String line : lines) {
+            if (!line.startsWith("preview\t")) continue;
+            String[] row = line.split("\t", -1);
+            if (row.length < 10) continue;
+            long quoteAge = parseLong(row[9], -1);
+            if ((row[1].equals("bazaar") || row[1].equals("craft_bz")) && (age < 0 || age >= 120)) continue;
+            if (row[1].equals("bazaar") && (quoteAge < 0 || quoteAge >= 120)) continue;
+            candidates.add(row);
+            if (tracker != null && row[1].equals("bazaar")) {
+                double value = parseDouble(row[7], Double.NaN);
+                if (Double.isFinite(value))
+                    tracker.noteEstimate(row[2], value, now - quoteAge * 1000);
+            }
+        }
+        feedStatus = new FeedStatus(true, serverOn, age, now, ready, List.copyOf(candidates));
+    }
+
     private static double parseDouble(String s, double def) { try { return Double.parseDouble(s); } catch (NumberFormatException e) { return def; } }
     private static long parseLong(String s, long def) { try { return Long.parseLong(s); } catch (NumberFormatException e) { return def; } }
 
+    static String auctionCommand(String command) {
+        if (command == null || !AUCTION_COMMAND.matcher(command).matches()) return null;
+        return command.substring(1);
+    }
+
+    static String marketCommand(String command) {
+        String auction = auctionCommand(command);
+        if (auction != null) return auction;
+        if (command == null || !MARKET_SEARCH.matcher(command).matches()
+                || command.substring(command.indexOf(' ') + 1).isBlank()) return null;
+        return command.substring(1);
+    }
+
     private void show(String[] f) {
-        String name = f[2], kind = kindLabel(f[1]), conf = f[4], detail = f[5];
-        String cmd = f.length > 6 ? f[6].trim() : "";
+        String name = ItemNames.display(f[2]), kind = kindLabel(f[1]), conf = f[4], detail = ItemNames.display(f[5]);
+        String cmd = f.length > 6 ? ItemNames.display(f[6].trim()) : "";
         // One profit number: on one item for the Bazaar (when the server sends it), the item's own profit for the Auction.
         boolean bzKind = f[1].equals("bazaar") || f[1].equals("craft_bz");
         String profitTxt = shortNum(bzKind && f.length > 7 ? parseDouble(f[7], 0) : parseLong(f[3], 0));
         String gain = "+" + profitTxt + " profit";
-        String hover = name + "\n" + kind + "\n" + detail + "\nProfit " + profitTxt + ", confidence " + conf
-                + (cmd.isEmpty() ? "" : "\n\nClick: " + (click.equals("open") ? "open Reclaimed Flip" : click.equals("run") ? "send " + cmd : "put " + cmd + " in your chat box"));
+        String hover = name + "\n" + kind + "\n" + detail + "\nProfit " + profitTxt + ", confidence " + conf;
+        if (f.length > 10 && (f[1].equals("auction") || f[1].equals("gear"))) {
+            var build = AuctionBlockFields.Build.parse(f[10]);
+            if (!build.rarity().isEmpty()) hover += "\nRarity: " + build.rarity().toUpperCase(Locale.ROOT);
+            if (!build.recomb().isEmpty()) hover += "\nRecomb: " + build.recomb();
+            if (build.stars() >= 0) hover += " · Stars: " + build.stars();
+        }
         if (chat) out.alert(name + "  " + gain, kind + ": " + detail, cmd, hover);
         if (bar) out.bar(name + ": " + gain);
     }
@@ -357,9 +506,12 @@ public final class AlertsCore {
             tips = arg.equals("on"); save(); res.add("Item tooltips " + arg + ". " + (tips ? "Hover an item on Hypixel to see its buy order, instant buy and craft cost." : "")); return res;
         }
         if (cmd.equals("click")) {
-            if (arg.equals("fill") || arg.equals("open")) { setClick(arg, false); res.add("Clicking an alert will now: " + clickLabel(arg).toLowerCase() + "."); }
-            else if (arg.equals("run")) res.add("Run on click can only be turned on in /rm menu, where a warning is shown first.");
-            else res.add("Clicking an alert currently: " + clickLabel(click).toLowerCase() + ". Use /rm click fill or /rm click open. Run on click is in /rm menu.");
+            if (arg.equals("market") || arg.equals("fill") || arg.equals("open")) {
+                setClick(arg);
+                res.add("Alert click action: " + clickLabel(click) + ".");
+            } else {
+                res.add("Alert click action: " + clickLabel(click) + ". Use /rm click market, /rm click fill, or /rm click open.");
+            }
             return res;
         }
         if (cmd.equals("find") || cmd.equals("search")) {
@@ -378,17 +530,48 @@ public final class AlertsCore {
         return res;
     }
 
+    private synchronized int addLocalBlocks(List<String> rules) {
+        var seen = new HashSet<String>();
+        for (String entry : localBlocks.split("\\|")) seen.add(entry.strip().toLowerCase(Locale.ROOT));
+        List<String> added = rules.stream().filter(rule -> seen.add(rule.toLowerCase(Locale.ROOT))).toList();
+        if (!added.isEmpty()) {
+            localBlocks += (localBlocks.isEmpty() ? "" : "|") + String.join("|", added);
+            save();
+        }
+        return added.size();
+    }
+
+    String importBlockList(String text) throws Exception {
+        List<String> rules = BlockListShare.fromClipboard(text);
+        if (rules.isEmpty()) return "No block rules to paste.";
+        if (shared()) {
+            int added = addLocalBlocks(rules);
+            return added == 0 ? "All pasted rules are already blocked."
+                    : "Added " + added + (added == 1 ? " rule." : " rules.");
+        }
+        String payload = "blockshare\n" + String.join("\n", rules);
+        if (payload.getBytes(StandardCharsets.UTF_8).length > 20000) return "Paste a smaller list.";
+        String reply = post("/api/mod/cmd", payload).strip();
+        return reply.startsWith("Commands:") ? "Update your private server to paste lists." : reply;
+    }
+
     // ---- settings for the menu ----
     /** Current alert settings from the app. "block" entries are collected under the key "blocks", separated by a tab. */
     public java.util.Map<String, String> settings() throws Exception {
         java.util.Map<String, String> m = new java.util.LinkedHashMap<>(); StringBuilder blocks = new StringBuilder();
-        for (String line : get("/api/mod/settings").split("\n")) {
-            String[] f = line.split("\t", 2); if (f.length < 2 || f[0].isEmpty()) continue;
-            if (f[0].equals("block")) { if (blocks.length() > 0) blocks.append('\t'); blocks.append(f[1]); } else m.put(f[0], f[1].trim());
+        try {
+            for (String line : get("/api/mod/settings").split("\n")) {
+                String[] f = line.split("\t", 2); if (f.length < 2 || f[0].isEmpty()) continue;
+                if (f[0].equals("block")) { if (blocks.length() > 0) blocks.append('\t'); blocks.append(f[1]); } else m.put(f[0], f[1].trim());
+            }
+        } catch (Exception unavailable) {
+            if (!shared()) throw unavailable;
+            feedStatus = new FeedStatus(false, false, -1, 0, false, List.of());
         }
         if (shared()) {      // on the shared server these are your own settings, kept on your PC
             m.put("alerts_on", (alertsOn && purse > 0) ? "1" : "0"); m.put("bankroll", String.valueOf((long) purse)); m.put("alert_min_profit", String.valueOf((long) minProfit)); m.put("alert_ah_min_profit", String.valueOf((long) minAhProfit));
             m.put("alert_min_conf", String.valueOf(minConf)); m.put("alert_bz", kBz ? "1" : "0"); m.put("alert_ah", kAh ? "1" : "0"); m.put("alert_crb", kCrb ? "1" : "0"); m.put("alert_cra", kCra ? "1" : "0");
+            m.put("alert_bids", kBid ? "1" : "0");
             return withBlocks(m, localBlocks.isBlank() ? "" : localBlocks.replace("|", "\t"));
         }
         m.put("blocks", blocks.toString()); return m;
@@ -399,15 +582,72 @@ public final class AlertsCore {
     /** Known SkyBlock items that match a name or an item id. Each entry is {id, name}. */
     public List<String[]> items(String q) throws Exception { return items(q, "both"); }
 
-    /** Items matching a search. scope "bazaar" lists only what the Bazaar sells, "auction" only what the Auction House sells. */
+    /** "catalog" includes SkyBlock items outside the markets. "bazaar" and "auction" restrict by market. */
     public List<String[]> items(String q, String scope) throws Exception {
-        List<String[]> out = new ArrayList<>();
-        String enc = java.net.URLEncoder.encode(q == null ? "" : q.trim(), StandardCharsets.UTF_8);
-        String sc = "bazaar".equals(scope) || "auction".equals(scope) ? "&scope=" + scope : "";
-        for (String line : get("/api/mod/items?q=" + enc + sc).split("\n")) {
-            String[] f = line.split("\t", 2); if (f.length == 2 && !f[0].isEmpty()) out.add(f);
+        String query = q == null ? "" : q.trim();
+        String sc = switch (scope) {
+            case "bazaar", "auction", "catalog" -> "&scope=" + scope;
+            default -> "";
+        };
+        List<String[]> out = readItems(query, sc);
+        String legacy = ItemNames.legacySearch(query);
+        if (!legacy.equals(query) && out.stream().noneMatch(row -> ItemNames.key(row[1]).equals(ItemNames.key(query)))) {
+            List<String[]> aliases = readItems(legacy, sc);
+            for (String[] row : out) {
+                if (aliases.stream().noneMatch(alias -> alias[0].equals(row[0]))) aliases.add(row);
+            }
+            return aliases;
         }
         return out;
+    }
+
+    private List<String[]> readItems(String query, String scope) throws Exception {
+        List<String[]> out = new ArrayList<>();
+        String enc = java.net.URLEncoder.encode(query, StandardCharsets.UTF_8);
+        for (String line : get("/api/mod/items?q=" + enc + scope).split("\n")) {
+            String[] f = line.split("\t", 2);
+            if (f.length == 2 && !f[0].isEmpty()) {
+                f[1] = ItemNames.display(f[1]);
+                out.add(f);
+            }
+        }
+        return out;
+    }
+
+    CraftChatTracker.Recipe craftRecipe(String name) throws Exception {
+        String query = java.net.URLEncoder.encode(name, StandardCharsets.UTF_8);
+        try {
+            var result = JsonParser.parseString(get("/api/mod/craft-recipe?name=" + query)).getAsJsonObject();
+            if (result.has("recipe") && result.get("recipe").isJsonObject())
+                return parseCraftRecipe(result.getAsJsonObject("recipe"));
+        } catch (IOException e) {
+            if (!"HTTP 404".equals(e.getMessage())) throw e;
+        }
+        // The dedicated endpoint only returns Bazaar recipes.
+        List<String[]> exact = exactCraftItems(name, "both");
+        if (exact.isEmpty()) exact = exactCraftItems(name, "catalog");
+        if (exact.size() != 1) return null;
+        String id = java.net.URLEncoder.encode(exact.getFirst()[0], StandardCharsets.UTF_8);
+        JsonObject item = JsonParser.parseString(get("/api/items/detail?id=" + id)).getAsJsonObject();
+        if (!item.has("recipe") || !item.get("recipe").isJsonObject()) return null;
+        return parseCraftRecipe(item.getAsJsonObject("recipe"));
+    }
+
+    private List<String[]> exactCraftItems(String name, String scope) throws Exception {
+        return items(name, scope).stream()
+                .filter(row -> ItemNames.key(BzTracker.plain(row[1])).equals(ItemNames.key(name))).toList();
+    }
+
+    private static CraftChatTracker.Recipe parseCraftRecipe(JsonObject recipe) {
+        long yield = recipe.get("out_count").getAsLong();
+        List<BzTracker.Ingredient> ingredients = new ArrayList<>();
+        for (var value : recipe.getAsJsonArray("parts")) {
+            JsonObject part = value.getAsJsonObject();
+            String ingredient = part.get("name").getAsString();
+            double units = part.get("qty").getAsDouble();
+            ingredients.add(new BzTracker.Ingredient(ingredient, units));
+        }
+        return new CraftChatTracker.Recipe(yield, List.copyOf(ingredients));
     }
 
     /** Your auction stats ({label, value} rows) for a linked Minecraft account. Asks Reclaimed Flip only. A row labelled "error" holds a message. */
@@ -419,6 +659,77 @@ public final class AlertsCore {
         return out;
     }
 
+    SessionProfit.Auction auctionSession(java.util.UUID uuid, long since, String key) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(DEFAULT_URL + "/api/mod/auction-session?uuid=" + uuid + "&since=" + since + "&v=2"))
+                .timeout(Duration.ofSeconds(8)).header("User-Agent", "ReclaimedFlipMod/0.8.17")
+                .header("Authorization", "Bearer " + key).GET().build();
+        HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        return switch (response.statusCode()) {
+            case 200 -> SessionProfit.Auction.parse(response.body());
+            case 401, 403 -> SessionProfit.Auction.status("Check your mod key and linked Minecraft account.");
+            case 404 -> SessionProfit.Auction.status("Server needs the session profit update.");
+            default -> throw new IOException("HTTP " + response.statusCode());
+        };
+    }
+
+    List<String> auctionHistory(java.util.UUID uuid, int page, String key) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(
+                        DEFAULT_URL + "/api/mod/auction-history?uuid=" + uuid + "&page=" + page))
+                .timeout(Duration.ofSeconds(8)).header("User-Agent", "ReclaimedFlipMod/0.8.29")
+                .header("Authorization", "Bearer " + key).GET().build();
+        HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (response.statusCode() == 401 || response.statusCode() == 403)
+            return List.of("Check your mod key and linked Minecraft account.");
+        if (response.statusCode() == 404)
+            return List.of("The server needs the Auction History update.");
+        if (response.statusCode() != 200)
+            throw new IOException("HTTP " + response.statusCode());
+        return formatAuctionHistory(JsonParser.parseString(response.body()).getAsJsonObject());
+    }
+
+    static List<String> formatAuctionHistory(JsonObject history) {
+        List<String> lines = new ArrayList<>();
+        int missing = history.get("missing_cost").getAsInt();
+        int flips = history.get("flips").getAsInt();
+        lines.add("All-time auction profit " + BzHud.coins(history.get("profit").getAsDouble())
+                + " (" + flips + " matched, " + missing + " missing cost)");
+        lines.add("Auction history · page " + history.get("page").getAsInt() + " of "
+                + history.get("pages").getAsInt() + " · " + history.get("total").getAsInt() + " receipts");
+        var date = java.time.format.DateTimeFormatter.ofPattern("MMM d", java.util.Locale.ENGLISH)
+                .withZone(java.time.ZoneId.systemDefault());
+        for (var entry : history.getAsJsonArray("entries")) {
+            JsonObject row = entry.getAsJsonObject();
+            boolean bought = row.get("bought").getAsBoolean();
+            String when = date.format(java.time.Instant.ofEpochMilli(row.get("ts").getAsLong()));
+            String item = row.get("name").getAsString().replaceAll("[\\r\\n\\t]", " ");
+            int qty = row.get("quantity").getAsInt();
+            double price = row.get("price").getAsDouble();
+            lines.add(when + " · " + (bought ? "Bought " : "Sold ") + (qty > 1 ? qty + "× " : "")
+                    + item + " for " + BzHud.coins(price));
+        }
+        if (history.getAsJsonArray("entries").isEmpty()) lines.add("No recorded auction receipts yet.");
+        return lines;
+    }
+
+    JsonObject listingQuote(JsonObject payload, String itemName, String key) throws Exception {
+        JsonObject attrs = payload.getAsJsonObject("attributes");
+        if (!attrs.has("id")) {
+            List<String[]> exact = items(itemName, "bazaar").stream()
+                    .filter(row -> ItemNames.key(BzTracker.plain(row[1])).equals(ItemNames.key(itemName))).toList();
+            if (exact.size() != 1) return new JsonObject();
+            attrs.addProperty("id", exact.getFirst()[0]);
+        }
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(base + "/api/mod/listing-quote"))
+                .timeout(Duration.ofSeconds(6)).header("User-Agent", "ReclaimedFlipMod/0.8.17")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(payload.toString(), StandardCharsets.UTF_8));
+        if (shared() && key.matches("[A-Za-z0-9_-]{16,80}") && payload.has("item_uuid"))
+            request.header("Authorization", "Bearer " + key);
+        HttpResponse<String> response = HTTP.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (response.statusCode() != 200) throw new IOException("HTTP " + response.statusCode());
+        return JsonParser.parseString(response.body()).getAsJsonObject();
+    }
+
     /** Price lines for the item whose tooltip is open. Asks Reclaimed Flip only (reclaimedflip.com by default). */
     public List<String> tip(String itemName) throws Exception {
         List<String> out = new ArrayList<>();
@@ -426,11 +737,18 @@ public final class AlertsCore {
         return out;
     }
 
-    /** Worth lines for a piece of gear. snbt is the item's data in Minecraft text form. Asks the app only. */
-    public List<String> gear(String snbt) throws Exception {
-        List<String> out = new ArrayList<>();
-        for (String line : post("/api/mod/gear", snbt).split("\n")) if (!line.isBlank()) out.add(line.trim());
-        return out;
+    /** ID-based tooltip. On older servers retain the Bazaar and recipe lines only. */
+    List<String> itemTooltip(String payload, String display) throws Exception {
+        try {
+            return postJson("/api/mod/tooltip", payload).lines().filter(line -> !line.isBlank()).toList();
+        } catch (IOException e) {
+            return basicTooltip(display);
+        }
+    }
+
+    List<String> basicTooltip(String display) throws Exception {
+        return tip(display).stream().filter(line -> line.startsWith("Buy order:")
+                || line.startsWith("Instant buy:") || line.startsWith("Craft cost")).toList();
     }
 
     // ---- loop ----
@@ -438,17 +756,93 @@ public final class AlertsCore {
         if (running) return; running = true;
         Thread t = new Thread(() -> {
             while (running) {
-                try { pollOnce(); } catch (Exception ignored) { }
-                try { Thread.sleep(pollSeconds * 1000L); } catch (InterruptedException e) { return; }
+                long started = System.nanoTime();
+                if (out.ready()) {
+                    try { pollOnce(); } catch (Exception ignored) { }
+                } else {
+                    since = -1;
+                    nextStatusPoll = 0;
+                }
+                long elapsed = (System.nanoTime() - started) / 1_000_000L;
+                long delay = Math.max(retryDelayMillis, pollSeconds * 1000L - elapsed);
+                try {
+                    if (delay > 0) Thread.sleep(delay + ThreadLocalRandom.current().nextLong(200));
+                } catch (InterruptedException e) { return; }
             }
         }, "reclaimedmarket-alerts");
         t.setDaemon(true); t.start();
     }
 
+    void startBidAlerts(java.util.function.BooleanSupplier onHypixel) {
+        if (!shared()) return;
+        Thread worker = new Thread(() -> {
+            var shown = new java.util.HashMap<String, Long>();
+            while (running) {
+                long delay = 15_000;
+                if (kBid && alertsOn && purse > 0 && out.ready() && onHypixel.getAsBoolean()) {
+                    try {
+                        var rows = JsonParser.parseString(get("/api/mod/regular-auctions", 4))
+                                .getAsJsonObject().getAsJsonArray("entries");
+                        if (kBid && alertsOn && out.ready() && onHypixel.getAsBoolean())
+                            showBidAlerts(rows, shown, System.currentTimeMillis());
+                    } catch (RateLimited limit) {
+                        delay = Math.max(delay, limit.delayMillis);
+                    } catch (Exception ignored) { }
+                }
+                try { Thread.sleep(delay); }
+                catch (InterruptedException e) { return; }
+            }
+        }, "reclaimedmarket-regular-bids");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void showBidAlerts(com.google.gson.JsonArray rows, java.util.Map<String, Long> shown, long now) {
+        shown.values().removeIf(ends -> ends <= now);
+        int displayed = 0;
+        for (var entry : rows) {
+            JsonObject row = entry.getAsJsonObject();
+            String uuid = row.get("uuid").getAsString();
+            String command = "/viewauction " + uuid;
+            long ends = row.get("ends").getAsLong();
+            if (ends <= now || shown.containsKey(uuid) || auctionCommand(command) == null) continue;
+            double amount = row.get("amount").getAsDouble();
+            double ceiling = Math.floor(Math.min(purse, row.get("net").getAsDouble() - Math.max(1, minAhProfit)));
+            if (!Double.isFinite(ceiling) || !Double.isFinite(amount) || ceiling <= amount
+                    || row.get("confidence").getAsInt() < minConf) continue;
+            String name = ItemNames.display(row.get("name").getAsString());
+            String id = row.get("id").getAsString().toLowerCase(java.util.Locale.ROOT);
+            var build = AuctionBlockFields.Build.parse(row.has("rarity") ? row.get("rarity").getAsString() + ",no,0,none" : "");
+            if (java.util.Arrays.stream(localBlocks.split("\\|")).anyMatch(
+                    rule -> blockHits(rule, "bid", ItemNames.key(name), amount, id, build))) continue;
+            if (!chat && !bar) return;
+            long seconds = Math.max(1, (ends - now + 999) / 1000);
+            String detail = (row.get("has_bid").getAsBoolean() ? "Current bid " : "Starting bid ")
+                    + shortNum(amount) + " · Max bid " + shortNum(ceiling) + " · " + seconds + "s left";
+            if (chat) out.alert(name + " · Bid auction", detail, command,
+                    "Estimated bid ceiling based on comparable BIN sales after fees. Check the next bid in game.");
+            if (bar) out.bar(name + " · Max bid " + shortNum(ceiling));
+            shown.put(uuid, ends);
+            if (++displayed >= maxPerPoll) break;
+        }
+    }
+
     // ---- http ----
-    private String get(String path) throws Exception {
-        HttpRequest r = HttpRequest.newBuilder(URI.create(base + path)).timeout(Duration.ofSeconds(5)).header("User-Agent", "ReclaimedFlipMod/0.6").GET().build();
+    private static final class RateLimited extends IOException {
+        private final long delayMillis;
+
+        private RateLimited(String retryAfter) {
+            super("HTTP 429");
+            delayMillis = clamp(retryAfter, 1, 3600, 60) * 1000L;
+        }
+    }
+
+    private String get(String path) throws Exception { return get(path, 5); }
+
+    private String get(String path, int timeoutSeconds) throws Exception {
+        HttpRequest r = HttpRequest.newBuilder(URI.create(base + path)).timeout(Duration.ofSeconds(timeoutSeconds)).header("User-Agent", "ReclaimedFlipMod/0.6").GET().build();
         HttpResponse<String> resp = HTTP.send(r, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (resp.statusCode() == 429) throw new RateLimited(resp.headers().firstValue("Retry-After").orElse("60"));
         if (resp.statusCode() != 200) throw new IOException("HTTP " + resp.statusCode());
         return resp.body();
     }

@@ -1,31 +1,45 @@
 package com.reclaimedmarket.alerts;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.resources.Identifier;
 
+import java.net.URI;
 import java.util.List;
 
 /**
- * Reclaimed Flip Alerts. DISPLAY ONLY.
- * It shows flips that Reclaimed Flip (running on your own PC) has already found, in chat and above the hotbar.
- * It never clicks, never buys and never acts by itself. Clicking an alert (your click) fills a command into your chat box,
- * opens the app page, or, only if you turned that on behind a warning screen, sends the command. Typing /rm ... is handled here
- * and is NOT sent to the server.
+ * Shows Reclaimed Flip alerts in chat and above the hotbar. The optional auction shortcut
+ * requests a listing in response to a key press. /rm commands are handled locally.
  */
 public class ReclaimedAlertsClient implements ClientModInitializer {
     private AlertsCore core;
     private BzHud hud;
+    private ClientPacketListener auctionConnection;
+    private String latestAuctionCommand;
+    private boolean auctionKeyHeld;
+    private final ChatAlertClicks alertClicks = new ChatAlertClicks();
 
     @Override
     public void onInitializeClient() {
         Minecraft mc = Minecraft.getInstance();
         java.nio.file.Path debug = FabricLoader.getInstance().getConfigDir().resolve("reclaimedmarket-alerts-debug.txt");
         boolean[] reported = {false};
+        KeyMapping openAuction = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.reclaimedmarketalerts.open_auction", InputConstants.UNKNOWN.getValue(),
+                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("reclaimedmarketalerts", "controls"))));
         AlertsCore.Output out = new AlertsCore.Output() {
             public boolean ready() { return mc.player != null; }
             private void chat(Component c) {
@@ -33,12 +47,37 @@ public class ReclaimedAlertsClient implements ClientModInitializer {
             }
             public void say(String text) { chat(prefix().append(Component.literal(text).withStyle(ChatFormatting.WHITE))); }
             public void alert(String title, String detail, String cmd, String hover) {
-                final String mode = core.click;
-                final String value = mode.equals("open") ? core.base : cmd;
-                final Component tip = Component.literal(hover == null ? "" : hover);
-                chat(prefix().append(Component.literal(title).withStyle(ChatFormatting.GREEN)
-                        .withStyle(st -> (Style) Msg.styled(st, mode, value, tip))));
-                chat(Component.literal("    " + detail).withStyle(ChatFormatting.WHITE).withStyle(ChatFormatting.BOLD));
+                ClientPacketListener source = mc.getConnection();
+                mc.execute(() -> {
+                    if (mc.player == null || mc.getConnection() != source) return;
+                    String mode = core.click;
+                    boolean fill = mode.equals("fill");
+                    Style style;
+                    String tip = hover == null ? "" : hover;
+                    String badge = "";
+                    if (mode.equals("open")) {
+                        style = (Style) Msg.styled(Style.EMPTY, "open", core.base,
+                                Component.literal(tip + "\n\nOpen Reclaimed Flip in your browser"));
+                    } else {
+                        var action = ItemTips.onHypixel() ? alertClicks.registerLink(source, cmd, fill) : null;
+                        style = Style.EMPTY.withHoverEvent(new HoverEvent.ShowText(Component.literal(
+                                action == null ? tip : tip + (fill ? "\n\nClick to fill the command" : "\n\nClick to open in game"))));
+                        if (action != null) {
+                            style = style.withClickEvent(action);
+                            badge = fill ? " [Fill command]" : " [Click to open]";
+                        }
+                    }
+                    String auctionCommand = AlertsCore.auctionCommand(cmd);
+                    if (auctionCommand != null && source != null && ItemTips.onHypixel()) {
+                        auctionConnection = source;
+                        latestAuctionCommand = auctionCommand;
+                    }
+                    var chat = mc.gui.hud.getChat();
+                    chat.addClientSystemMessage(Component.literal("[RM] ").setStyle(style).withStyle(ChatFormatting.AQUA)
+                            .append(Component.literal(title + badge).setStyle(style).withStyle(ChatFormatting.GREEN)));
+                    chat.addClientSystemMessage(Component.literal("    " + detail).setStyle(style)
+                            .withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD));
+                });
             }
             public void bar(String text) {
                 mc.execute(() -> { if (mc.player != null) Msg.overlay(mc.player, mc.gui, Component.literal(text).withStyle(ChatFormatting.GOLD)); });
@@ -50,15 +89,18 @@ public class ReclaimedAlertsClient implements ClientModInitializer {
         ClientSendMessageEvents.ALLOW_COMMAND.register(command -> {
             String c = command.trim();
             if (!c.equals("rm") && !c.startsWith("rm ")) return true;
-            String args = c.length() > 2 ? c.substring(3) : "";
-            if (args.isBlank() || args.trim().equalsIgnoreCase("menu")) {
+            String args = c.substring(2).trim();
+            boolean alertsMenu = args.equalsIgnoreCase("alerts");
+            boolean blocksMenu = args.equalsIgnoreCase("blocks");
+            if (args.isEmpty() || args.equalsIgnoreCase("menu") || alertsMenu || blocksMenu) {
                 // Open the settings menu a moment later, so the chat window does not close it again.
                 Thread m = new Thread(() -> {
                     try {
                         java.util.Map<String, String> st = core.settings();
                         Thread.sleep(150);
                         mc.execute(() -> {
-                            SettingsScreen scr = new SettingsScreen(core, st, hud);
+                            SettingsScreen scr = new SettingsScreen(core, st, hud, alertsMenu);
+                            if (blocksMenu) scr.openBlockList("both");
                             if (Msg.openScreen(mc, mc.gui, scr)) {
                                 Msg.probeScreen(FabricLoader.getInstance().getConfigDir().resolve("reclaimedmarket-alerts-ui-probe.txt"), scr);
                             } else {
@@ -69,6 +111,44 @@ public class ReclaimedAlertsClient implements ClientModInitializer {
                     } catch (Exception e) { out.say("Could not reach Reclaimed Flip. Check your internet or the url in the config."); }
                 }, "reclaimedmarket-menu-open");
                 m.setDaemon(true); m.start();
+                return false;
+            }
+            if (args.trim().equalsIgnoreCase("dev")) {
+                Link.open(AlertsCore.DEFAULT_URL + "/flips/dev");
+                return false;
+            }
+            String[] historyArgs = args.trim().split("\\s+");
+            if (historyArgs[0].equalsIgnoreCase("auctionhistory")) {
+                if (historyArgs.length > 2 || (historyArgs.length == 2 && !historyArgs[1].matches("[1-9][0-9]{0,8}"))) {
+                    out.say("Use /rm auctionhistory or /rm auctionhistory 2.");
+                    return false;
+                }
+                if (mc.player == null || !ItemTips.onHypixel()) {
+                    out.say("Join Hypixel with your linked Minecraft account.");
+                    return false;
+                }
+                String key = hud.modKey();
+                if (!key.matches("[A-Za-z0-9_-]{16,80}")) {
+                    out.say("Save your website mod key in /rm menu → Profit.");
+                    return false;
+                }
+                var player = mc.player.getUUID();
+                var connection = mc.getConnection();
+                int page = historyArgs.length == 2 ? Integer.parseInt(historyArgs[1]) : 1;
+                Thread worker = new Thread(() -> {
+                    List<String> history;
+                    try {
+                        history = core.auctionHistory(player, page, key);
+                    } catch (Exception e) {
+                        history = List.of("Auction history is temporarily unavailable.");
+                    }
+                    List<String> result = history;
+                    mc.execute(() -> {
+                        if (mc.getConnection() == connection && key.equals(hud.modKey())) result.forEach(out::say);
+                    });
+                }, "reclaimedmarket-auction-history");
+                worker.setDaemon(true);
+                worker.start();
                 return false;
             }
             if (args.trim().equalsIgnoreCase("stats")) {
@@ -89,14 +169,73 @@ public class ReclaimedAlertsClient implements ClientModInitializer {
         });
         // Bazaar profit tracker and HUD: local only, reads the Bazaar lines already shown in your chat.
         java.nio.file.Path cfg = FabricLoader.getInstance().getConfigDir();
-        hud = new BzHud(cfg.resolve("reclaimedmarket-hud.properties"), new BzTracker(cfg.resolve("reclaimedmarket-bazaar-log.tsv"), System.currentTimeMillis()));
+        hud = new BzHud(cfg.resolve("reclaimedmarket-hud.properties"), new BzTracker(cfg.resolve("reclaimedmarket-bazaar-log.tsv"), System.currentTimeMillis()), core::craftRecipe);
+        ListingHud listingHud = new ListingHud(core, hud);
+        CraftMenuTracker crafts = new CraftMenuTracker(hud);
         try {
-            net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((message, overlay) -> { if (!overlay) hud.onChat(message.getString()); });
+            ClientReceiveMessageEvents.Game trackMessage = (message, overlay) -> {
+                if (!overlay) {
+                    message.getString().lines().forEach(line -> {
+                        if (CraftChatTracker.saleReceipt(line)) crafts.finish(mc);
+                        listingHud.onChat(line);
+                        hud.onChat(line);
+                    });
+                }
+            };
+            ClientReceiveMessageEvents.GAME.register(trackMessage);
+            ClientReceiveMessageEvents.GAME_CANCELED.register(trackMessage::onReceiveGameMessage);
         } catch (Throwable t) { System.out.println("[Reclaimed Flip] Bazaar tracker could not read chat on this version: " + t); }
+        core.trackEstimates(hud.tracker);
         hud.register();
+        listingHud.register();
+        alertClicks.registerScreenEvents();
+        String installedVersion = FabricLoader.getInstance().getModContainer("reclaimedmarketalerts")
+                .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
+        ModUpdates updates = new ModUpdates(installedVersion);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            crafts.tick(client);
+            alertClicks.connectionChanged(client.getConnection());
+            updates.tick(client, version -> showUpdate(client, installedVersion, version));
+            openAuctionOnPress(client, openAuction, out);
+            listingHud.tick(client);
+            hud.updateAuction(core, client, client.player != null && ItemTips.onHypixel()
+                    ? client.player.getUUID() : null);
+        });
         hud.startSharing(core);
         core.start();
+        core.startBidAlerts(ItemTips::onHypixel);
         if (!ItemTips.register(core)) System.out.println("[Reclaimed Flip] Item tooltips are not available on this version. Alerts still work.");
+    }
+
+    private void openAuctionOnPress(Minecraft client, KeyMapping key, AlertsCore.Output out) {
+        ClientPacketListener connection = client.getConnection();
+        if (connection != auctionConnection) {
+            auctionConnection = null;
+            latestAuctionCommand = null;
+        }
+        boolean freshPress = key.consumeClick() && !auctionKeyHeld;
+        while (key.consumeClick()) {
+            // Discard repeats already queued for this key press.
+        }
+        auctionKeyHeld = key.isDown();
+        if (!freshPress || client.player == null || client.gui.screen() != null || !ItemTips.onHypixel()) return;
+        if (latestAuctionCommand == null || connection == null) {
+            out.say("No Auction House listing alert received in this session.");
+            return;
+        }
+        connection.sendCommand(latestAuctionCommand);
+    }
+
+    private static void showUpdate(Minecraft client, String installedVersion, String latestVersion) {
+        var discord = Component.literal("[Join Discord]").withStyle(ChatFormatting.AQUA, ChatFormatting.UNDERLINE)
+                .withStyle(style -> style.withClickEvent(new ClickEvent.OpenUrl(URI.create(Link.DISCORD)))
+                        .withHoverEvent(new HoverEvent.ShowText(Component.literal(
+                                "Open chat and right-click to open Reclaimed Flips Discord."))));
+        client.gui.hud.getChat().addClientSystemMessage(prefix()
+                .append(Component.literal("Your Reclaimed Flip mod is outdated. Installed v" + installedVersion
+                                + " · Latest v" + latestVersion + ". Get the update in Discord. ")
+                        .withStyle(ChatFormatting.YELLOW))
+                .append(discord));
     }
 
     private static net.minecraft.network.chat.MutableComponent prefix() {

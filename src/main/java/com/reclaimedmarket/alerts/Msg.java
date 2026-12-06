@@ -73,16 +73,16 @@ final class Msg {
         try {
             Object click = null;
             if (value != null && !value.isEmpty()) {
-                String nameNew = mode.equals("run") ? "RunCommand" : mode.equals("open") ? "OpenUrl" : "SuggestCommand";
+                String nameNew = mode.equals("open") ? "OpenUrl" : "SuggestCommand";
                 try {
                     Class<?> k = Class.forName("net.minecraft.network.chat.ClickEvent$" + nameNew);
                     if (mode.equals("open")) click = k.getConstructors()[0].newInstance(java.net.URI.create(value));
-                    else click = k.getConstructors()[0].newInstance(mode.equals("run") && value.startsWith("/") ? value.substring(1) : value);
+                    else click = k.getConstructors()[0].newInstance(value);
                 } catch (Throwable ignored) { }
                 if (click == null) {
                     try {
                         Class<?> ce = Class.forName("net.minecraft.network.chat.ClickEvent"), act = Class.forName("net.minecraft.network.chat.ClickEvent$Action");
-                        Object a = act.getField(mode.equals("run") ? "RUN_COMMAND" : mode.equals("open") ? "OPEN_URL" : "SUGGEST_COMMAND").get(null);
+                        Object a = act.getField(mode.equals("open") ? "OPEN_URL" : "SUGGEST_COMMAND").get(null);
                         for (java.lang.reflect.Constructor<?> c : ce.getConstructors()) if (c.getParameterCount() == 2) { click = c.newInstance(a, value); break; }
                     } catch (Throwable ignored) { }
                 }

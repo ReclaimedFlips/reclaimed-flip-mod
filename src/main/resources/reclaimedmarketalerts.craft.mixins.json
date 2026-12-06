@@ -1,0 +1,6 @@
+{
+  "required": true,
+  "package": "com.reclaimedmarket.alerts.mixin",
+  "client": ["CraftClickMixin", "CraftInventoryMixin"],
+  "injectors": {"defaultRequire": 1}
+}
