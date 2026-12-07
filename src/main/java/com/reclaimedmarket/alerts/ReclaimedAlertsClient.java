@@ -117,6 +117,18 @@ public class ReclaimedAlertsClient implements ClientModInitializer {
                 Link.open(AlertsCore.DEFAULT_URL + "/flips/dev");
                 return false;
             }
+            if (args.equalsIgnoreCase("diagnostics")) {
+                var connection = mc.getConnection();
+                Thread report = new Thread(() -> {
+                    List<String> lines = core.alertDiagnostics();
+                    mc.execute(() -> {
+                        if (mc.getConnection() == connection) lines.forEach(out::say);
+                    });
+                }, "reclaimedmarket-alert-diagnostics");
+                report.setDaemon(true);
+                report.start();
+                return false;
+            }
             String[] historyArgs = args.trim().split("\\s+");
             if (historyArgs[0].equalsIgnoreCase("auctionhistory")) {
                 if (historyArgs.length > 2 || (historyArgs.length == 2 && !historyArgs[1].matches("[1-9][0-9]{0,8}"))) {

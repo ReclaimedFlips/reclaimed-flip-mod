@@ -65,6 +65,7 @@ public final class AlertsCore {
     private volatile boolean running = false;
     private record FeedStatus(boolean reachable, boolean on, long age, long checkedAt, boolean ready, List<String[]> candidates) {}
     private volatile FeedStatus feedStatus = new FeedStatus(true, false, -1, 0, false, List.of());
+    private final BinAlertActivity binActivity = new BinAlertActivity();
     private long nextStatusPoll;
     private long retryDelayMillis;
     private BzTracker tracker;
@@ -162,28 +163,62 @@ public final class AlertsCore {
     // ---- your own filters (shared server) ----
     public boolean shared() { return base.equals(DEFAULT_URL); }
 
-    /** True if an alert gets through your filters. f is one alert line: id, kind, name, profit (older servers: whole batch), confidence, detail, command, profit on one item. */
+    private enum BinOutcome {
+        SHOWN, TYPE_OFF, MIN_PROFIT, CONFIDENCE, PURSE, BLOCKED, PAUSED, DISPLAY_OFF, DISPLAY_LIMIT
+    }
+
+    private static final class BinAlertActivity {
+        private final java.util.EnumMap<BinOutcome, Long> counts = new java.util.EnumMap<>(BinOutcome.class);
+        private long lastFeed;
+
+        synchronized void checked(long now) { lastFeed = now; }
+        synchronized void count(BinOutcome outcome) { counts.merge(outcome, 1L, Long::sum); }
+        synchronized void reset() { lastFeed = 0; counts.clear(); }
+
+        synchronized List<String> lines() {
+            if (lastFeed == 0) return List.of("Waiting for the alert feed for this connection.");
+            long seconds = Math.max(0, (System.currentTimeMillis() - lastFeed) / 1000);
+            long received = counts.values().stream().mapToLong(Long::longValue).sum();
+            return List.of("Last feed reply: " + seconds + "s ago",
+                    "BINs this connection: " + received + " received · " + total(BinOutcome.SHOWN) + " displayed",
+                    "Skipped locally: " + total(BinOutcome.PURSE) + " purse · "
+                            + total(BinOutcome.MIN_PROFIT) + " min profit · " + total(BinOutcome.BLOCKED) + " block rules",
+                    "Other skips: " + total(BinOutcome.CONFIDENCE) + " confidence · " + total(BinOutcome.TYPE_OFF)
+                            + " BIN alerts off · " + total(BinOutcome.PAUSED) + " paused · "
+                            + total(BinOutcome.DISPLAY_OFF) + " display off · " + total(BinOutcome.DISPLAY_LIMIT) + " display limit");
+        }
+
+        private long total(BinOutcome outcome) { return counts.getOrDefault(outcome, 0L); }
+    }
+
+    /** f is one alert line: id, kind, name, profit, confidence, detail, command and profit on one item. */
     private boolean passes(String[] f) {
+        return rejection(f) == null;
+    }
+
+    private static boolean isBin(String kind) {
+        return kind.equals("auction") || kind.equals("gear");
+    }
+
+    private BinOutcome rejection(String[] f) {
         String k = f[1];
-        if (k.equals("bazaar") && !kBz) return false;
-        boolean auction = k.equals("auction") || k.equals("gear");
-        if (auction && !kAh) return false;
-        if (k.equals("craft_bz") && !kCrb) return false;
-        if (k.equals("craft_ah") && !kCra) return false;
+        boolean auction = isBin(k);
+        if ((k.equals("bazaar") && !kBz) || (auction && !kAh)
+                || (k.equals("craft_bz") && !kCrb) || (k.equals("craft_ah") && !kCra)) return BinOutcome.TYPE_OFF;
         boolean bzKind = k.equals("bazaar") || k.equals("craft_bz");
         double profit = parseDouble((bzKind || f[0].equals("preview")) && f.length > 7 ? f[7] : f[3], 0);      // the profit on one item for the Bazaar, the profit of the one item for the Auction
-        if ((k.equals("bazaar") || k.equals("craft_bz")) && profit < minProfit) return false;
-        if ((auction || k.equals("craft_ah")) && profit < minAhProfit) return false;
-        if (parseLong(f[4], 0) < minConf) return false;
-        if (purse > 0 && f.length > 8 && parseDouble(f[8], 0) > purse) return false;   // costs more than your purse
+        if ((bzKind && profit < minProfit) || ((auction || k.equals("craft_ah")) && profit < minAhProfit))
+            return BinOutcome.MIN_PROFIT;
+        if (parseLong(f[4], 0) < minConf) return BinOutcome.CONFIDENCE;
+        if (purse > 0 && f.length > 8 && parseDouble(f[8], 0) > purse) return BinOutcome.PURSE;
         String nm = ItemNames.key(f[2]);
         double price = f.length > 8 ? parseDouble(f[8], -1) : -1;
         int itemColumn = f[0].equals("preview") ? 10 : 9;
         String itemId = f.length > itemColumn ? f[itemColumn].toLowerCase(java.util.Locale.ROOT) : "";
         String fields = f.length > itemColumn + 1 ? f[itemColumn + 1] : "";
         var build = AuctionBlockFields.Build.parse(fields);
-        for (String b : localBlocks.split("\\|")) if (blockHits(b, k, nm, price, itemId, build)) return false;
-        return true;
+        for (String b : localBlocks.split("\\|")) if (blockHits(b, k, nm, price, itemId, build)) return BinOutcome.BLOCKED;
+        return null;
     }
 
     /** One block entry against one alert. Understands a bazaar: or auction: start, #ITEM_ID, plain words in the name, and "with:" rules that look for words in the item's description
@@ -385,6 +420,7 @@ public final class AlertsCore {
         if (lines.length == 0 || !lines[0].startsWith("latest\t")) return 0;
         String[] head = lines[0].split("\t");
         long latest; try { latest = Long.parseLong(head[1]); } catch (Exception e) { return 0; }
+        binActivity.checked(System.currentTimeMillis());
         boolean serverOn = head.length > 2 && head[2].equals("on");
         if (checkStatus) updateFeedStatus(head, lines, serverOn, now);
         FeedStatus current = feedStatus;
@@ -404,7 +440,9 @@ public final class AlertsCore {
             eventCount++;
             lastEvent = Math.max(lastEvent, parseLong(row[0], lastEvent));
             boolean bazaar = row[1].equals("bazaar") || row[1].equals("craft_bz");
-            if ((!staleBazaar || !bazaar) && (!shared() || passes(row))) items.add(row);
+            BinOutcome rejected = shared() ? rejection(row) : null;
+            if (isBin(row[1]) && rejected != null) binActivity.count(rejected);
+            if ((!staleBazaar || !bazaar) && rejected == null) items.add(row);
         }
         since = eventCount == 30 ? lastEvent : Math.max(lastEvent, latest);
         if (items.isEmpty()) return 0;
@@ -417,12 +455,56 @@ public final class AlertsCore {
         }
         int shown = 0;
         for (String[] f : items) {
-            if (!on || !out.ready()) continue;
-            if (shown < maxPerPoll) { show(f); shown++; }
+            boolean ready = on && out.ready();
+            boolean display = ready && shown < maxPerPoll;
+            if (isBin(f[1])) {
+                BinOutcome outcome = !ready ? BinOutcome.PAUSED : !display ? BinOutcome.DISPLAY_LIMIT
+                        : !chat && !bar ? BinOutcome.DISPLAY_OFF : BinOutcome.SHOWN;
+                binActivity.count(outcome);
+            }
+            if (display) { show(f); shown++; }
         }
         int extra = items.size() - shown;
         if (on && out.ready() && extra > 0) out.say("+" + extra + " more flip" + (extra == 1 ? "" : "s") + ". See the Alerts tab in Reclaimed Flip.");
         return items.size();
+    }
+
+    List<String> alertDiagnostics() {
+        List<String> result = new ArrayList<>(binActivity.lines());
+        if (shared()) {
+            result.add("BIN alerts " + (kAh ? "on" : "off") + " · Purse "
+                    + (purseSet() ? shortNum(purse) : "unset") + " · Min profit " + shortNum(minAhProfit));
+        }
+        try {
+            JsonObject response = JsonParser.parseString(get("/api/status", 4)).getAsJsonObject();
+            JsonObject status = response.getAsJsonObject("status");
+            JsonObject coverage = status.getAsJsonObject("ah_bin_coverage_full");
+            long snapshot = coverage.get("snapshot").getAsLong();
+            long age = Math.max(0, (response.get("now").getAsLong() - snapshot) / 1000);
+            String eligible = coverage.get("within_listing_age").isJsonNull()
+                    ? "unknown" : coverage.get("within_listing_age").getAsString();
+            result.add("Server snapshot " + age + "s ago: " + eligible + " fresh BINs · "
+                    + coverage.get("passed_pricing_and_server_filters").getAsInt() + " passed · "
+                    + coverage.get("published_on_first_full_pass").getAsInt() + " published on the full pass");
+            appendServerRejections(result, coverage.getAsJsonObject("rejections"));
+        } catch (Exception ex) {
+            result.add("Latest server BIN counts are unavailable.");
+        }
+        return result;
+    }
+
+    private static void appendServerRejections(List<String> result, JsonObject reasons) {
+        if (reasons == null) return;
+        result.add("Server skips: " + count(reasons, "too_few_sales") + " too few sales · "
+                + count(reasons, "competition") + " capped by competing BINs · "
+                + count(reasons, "no_competitor") + " no comparable BIN");
+        result.add("Other server skips: " + count(reasons, "profit") + " net profit · "
+                + count(reasons, "unstable_price") + " unstable prices · "
+                + count(reasons, "sold") + " already sold before publish");
+    }
+
+    private static int count(JsonObject reasons, String reason) {
+        return reasons.has(reason) ? reasons.get(reason).getAsInt() : 0;
     }
 
     private void updateFeedStatus(String[] header, String[] lines, boolean serverOn, long now) {
@@ -760,6 +842,7 @@ public final class AlertsCore {
                 if (out.ready()) {
                     try { pollOnce(); } catch (Exception ignored) { }
                 } else {
+                    if (since >= 0) binActivity.reset();
                     since = -1;
                     nextStatusPoll = 0;
                 }

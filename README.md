@@ -13,6 +13,12 @@ Reclaimed Flip is a free, unofficial Fabric client mod for Hypixel SkyBlock. It 
 
 Use `/rm alerts` to open the **Alerts** tab directly.
 
+Use `/rm diagnostics` for a private Auction House BIN alert report. It shows when
+the feed last replied and counts how many BINs your mod displayed or skipped in
+this connection. When the shared server provides them, it also shows the latest
+full-snapshot counts and common server rejection reasons. Your local filter
+settings and counters stay on your device.
+
 Use `/rm blocks` to open **Blocked items**. Click **Copy to share** to send the full list in Discord or a text file. To use someone else's list, copy its text, open `/rm blocks`, and click **Import list**. Importing adds new rules to your current list and skips duplicates.
 
 To filter Auction House builds, choose **Add block** and **Block modifier / build**. Use one rule per line. Conditions on the same line all have to match.
