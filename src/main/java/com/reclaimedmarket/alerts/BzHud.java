@@ -193,7 +193,7 @@ public final class BzHud {
         long now = System.currentTimeMillis();
         SessionProfit.Totals totals = sessionTotals();
         double sp = totals.coins();
-        var recent = profit.recentSales(tracker.recentSessionSales());
+        var recent = profit.recentSales(tracker.recentSessionSales(totals.localAuctions()));
         SessionProfit.Sale last = recent.isEmpty() ? null : recent.getLast();
         String title = matchPurchases() ? "CURRENT SESSION" : "OTHER STOCK MODE", time = clock(now - tracker.sessionStart());
         String big = (sp > 0 ? "+" : "") + coins(sp);
@@ -207,8 +207,7 @@ public final class BzHud {
         if (totals.unpricedCraftSales() > 0)
             rows.add(new String[]{"Craft Sales Missing Cost", String.valueOf(totals.unpricedCraftSales())});
         SessionProfit.Auction verified = totals.auction();
-        String auctionLine = verified.available() ? coins(verified.coins()) : auctionProfitOn() ? "Unavailable" : "Off";
-        rows.add(new String[]{"Auction Profit", auctionLine});
+        rows.add(new String[]{totals.localAuctions() ? "Local Auction Profit" : "Auction Profit", coins(verified.coins())});
         if (verified.available() && verified.untracked() > 0)
             rows.add(new String[]{"Auction sales with no cost", String.valueOf(verified.untracked())});
         if (part("flips")) rows.add(new String[]{"Flips", String.valueOf(totals.flips())});

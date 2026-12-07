@@ -175,9 +175,9 @@ public class ReclaimedAlertsClient implements ClientModInitializer {
         try {
             ClientReceiveMessageEvents.Game trackMessage = (message, overlay) -> {
                 if (!overlay) {
+                    listingHud.onChat(message.getString());
                     message.getString().lines().forEach(line -> {
                         if (CraftChatTracker.saleReceipt(line)) crafts.finish(mc);
-                        listingHud.onChat(line);
                         hud.onChat(line);
                     });
                 }

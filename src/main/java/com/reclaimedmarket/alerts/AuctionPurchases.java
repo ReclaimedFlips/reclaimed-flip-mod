@@ -70,8 +70,21 @@ final class AuctionPurchases {
 
     void cancel() { pending = null; }
 
-    BzTracker.Event accept(UUID player, String line, long now) {
-        var match = PURCHASE.matcher(BzTracker.plain(line));
+    private static String purchaseLine(String message) {
+        var lines = message.lines().map(BzTracker::plain).filter(line -> !line.isEmpty()).toList();
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (!line.regionMatches(true, 0, "You purchased ", 0, "You purchased ".length())) continue;
+            if (i + 1 < lines.size() && lines.get(i + 1).regionMatches(true, 0, "for ", 0, 4)) {
+                return line + " " + lines.get(i + 1);
+            }
+            return line;
+        }
+        return "";
+    }
+
+    BzTracker.Event accept(UUID player, String message, long now) {
+        var match = PURCHASE.matcher(purchaseLine(message));
         if (pending == null || !pending.confirmed() || !player.equals(pending.item().player())
                 || now - pending.viewed() > CONFIRM_WINDOW || !match.matches()) return null;
         double paid = BzTracker.receiptCoins(match.group(3));

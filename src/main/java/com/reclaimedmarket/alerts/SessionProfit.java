@@ -31,7 +31,8 @@ final class SessionProfit {
     record Sale(long ts, String item, double coins) {}
 
     record Totals(double bazaar, double craft, double craftCost, double craftProceeds,
-                  Auction auction, int bazaarFlips, int craftFlips, int mixedSales, int unpricedCraftSales) {
+                  Auction auction, int bazaarFlips, int craftFlips, int mixedSales, int unpricedCraftSales,
+                  boolean localAuctions) {
         double coins() { return bazaar + craft + (auction.available() ? auction.coins() : 0); }
         int flips() { return bazaarFlips + craftFlips - mixedSales + (auction.available() ? auction.flips() : 0); }
     }

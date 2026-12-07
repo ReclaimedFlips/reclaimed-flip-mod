@@ -130,6 +130,9 @@ final class ItemTips {
             Tag value = source.get(field);
             if (isNumber(value)) out.put(field, value);
         }
+        if (source.get("is_shiny") instanceof NumericTag shiny && shiny.doubleValue() == 1) {
+            out.putInt("is_shiny", 1);
+        }
         for (String field : List.of("enchantments", "runes", "attributes", "booster_tiers")) {
             if (!(source.get(field) instanceof CompoundTag values)) continue;
             CompoundTag numbers = new CompoundTag();

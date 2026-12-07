@@ -159,6 +159,11 @@ public final class BzTracker {
     private double craftProceeds;
     private int craftSales;
     private int unpricedCraftSales;
+    private double auctionProfit;
+    private int auctionSales;
+    private int unpricedAuctionSales;
+    private int mixedAuctionSales;
+    private final Deque<SessionProfit.Sale> recentAuctions = new ArrayDeque<>();
     private final List<Flip> flips = new ArrayList<>();
     private int unmatched = 0;
     private int firstSessionFlip = 0;
@@ -218,8 +223,6 @@ public final class BzTracker {
 
     synchronized void acceptAuctionSale(Event sale) {
         if (!valid(sale)) return;
-        String key = itemKey(sale.item);
-        if (!auctionMaterials.containsKey(key) && !craftStock.containsKey(key)) return;
         applyAuctionSale(sale);
         try { writeLog(logLine(sale, "H", Double.NaN)); } catch (IOException ignored) { }
     }
@@ -232,18 +235,35 @@ public final class BzTracker {
     private void applyAuctionSale(Event sale) {
         // An acquired copy might be the one being resold. Retire it before assigning a craft cost.
         double units = sale.units;
+        double cost = 0;
         String key = itemKey(sale.item);
         Deque<Lot> lots = auctionMaterials.get(key);
         while (units > 1e-9 && lots != null && !lots.isEmpty()) {
             Lot lot = lots.peekFirst();
             double take = Math.min(units, lot.units);
+            cost += take * lot.perUnit;
             lot.units -= take;
             units -= take;
             if (lot.units <= 1e-9) lots.pollFirst();
         }
         if (lots != null && lots.isEmpty()) auctionMaterials.remove(key);
+        double purchased = sale.units - units;
+        boolean matched = purchased > 1e-9;
+        if (matched) {
+            double net = sale.coins * (purchased / sale.units) - cost;
+            auctionProfit += net;
+            auctionSales++;
+            SessionProfit.remember(recentAuctions, new SessionProfit.Sale(sale.ts, sale.item, net));
+        }
         if (units > 1e-9) {
-            matchCraftSale(new Event(sale.ts, false, sale.item, units, sale.coins * (units / sale.units)));
+            int previous = craftSales;
+            double received = sale.coins * (units / sale.units);
+            double crafted = matchCraftSale(new Event(sale.ts, false, sale.item, units, received));
+            if (matched && craftSales > previous) mixedAuctionSales++;
+            if (units - crafted > 1e-9) {
+                unpricedAuctionSales++;
+                otherProceeds += received * ((units - crafted) / units);
+            }
         }
     }
 
@@ -370,13 +390,17 @@ public final class BzTracker {
     }
 
     synchronized SessionProfit.Totals sessionTotals(SessionProfit manual, SessionProfit.Auction auction) {
+        boolean local = !auction.available();
+        if (local) auction = new SessionProfit.Auction(auctionProfit, auctionSales, unpricedAuctionSales, "");
         return new SessionProfit.Totals(sessionProfit(), craftProfit + manual.craftCoins(),
                 craftMaterialCost + manual.craftCost(), craftProceeds + manual.craftProceeds(),
-                auction, sessionFlips(), craftSales + manual.crafts(), mixedSales, unpricedCraftSales);
+                auction, sessionFlips(), craftSales + manual.crafts(),
+                mixedSales + (local ? mixedAuctionSales : 0), unpricedCraftSales, local);
     }
 
-    synchronized List<SessionProfit.Sale> recentSessionSales() {
+    synchronized List<SessionProfit.Sale> recentSessionSales(boolean localAuctions) {
         List<SessionProfit.Sale> result = new ArrayList<>(recentCrafts);
+        if (localAuctions) result.addAll(recentAuctions);
         for (int i = Math.max(firstSessionFlip, flips.size() - SessionProfit.RECENT_LIMIT); i < flips.size(); i++) {
             Flip flip = flips.get(i);
             result.add(new SessionProfit.Sale(flip.ts, flip.item, flip.profit()));
@@ -455,7 +479,12 @@ public final class BzTracker {
         craftProceeds = 0;
         craftSales = 0;
         unpricedCraftSales = 0;
+        auctionProfit = 0;
+        auctionSales = 0;
+        unpricedAuctionSales = 0;
+        mixedAuctionSales = 0;
         recentCrafts.clear();
+        recentAuctions.clear();
     }
 
     public synchronized Recap recap() {

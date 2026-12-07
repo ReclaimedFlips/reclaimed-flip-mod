@@ -660,16 +660,20 @@ public class SettingsScreen extends Screen {
             g.text(font, fit("Craft: " + BzHud.coins(totals.craft()) + " (" + totals.craftFlips() + " sales, "
                     + String.format(java.util.Locale.ROOT, "%,.0f", hud.tracker.pendingCraftUnits())
                     + " units awaiting sale)", PW - 18), x + 9, y + 14, WHITE);
-            String amount = auction.available() ? BzHud.coins(auction.coins()) + " (" + auction.flips() + " matched)" : auction.status();
+            String amount = BzHud.coins(auction.coins()) + " (" + auction.flips() + " matched)";
             if (auction.available() && auction.untracked() > 0) amount += " · " + auction.untracked() + " missing cost";
-            g.text(font, fit("Auction: " + amount, PW - 18), x + 9, y + 26, WHITE);
+            g.text(font, fit((totals.localAuctions() ? "Local auction: " : "Verified auction: ") + amount, PW - 18), x + 9, y + 26, WHITE);
             g.text(font, "Total: " + BzHud.coins(totals.coins()) + " (" + totals.flips() + " flips)", x + 9, y + 36, WHITE);
         });
-        addRenderableWidget(Button.builder(Component.literal("Auction tracking: " + onOff(hud.auctionProfitOn())), btn -> {
+        addRenderableWidget(Button.builder(Component.literal("Verified auction sync: " + onOff(hud.auctionProfitOn())), btn -> {
             hud.setAuctionProfit(!hud.auctionProfitOn());
-            btn.setMessage(Component.literal("Auction tracking: " + onOff(hud.auctionProfitOn())));
-        }).bounds(x + 9, y + 49, 143, 18).build());
-        text(x + 165, y + 54, "History: /rm auctionhistory", GRAY);
+            btn.setMessage(Component.literal("Verified auction sync: " + onOff(hud.auctionProfitOn())));
+        }).bounds(x + 9, y + 49, 148, 18).build());
+        deco.add(g -> {
+            String status = hud.auctionProfit().status();
+            String note = hud.auctionProfitOn() && !status.isEmpty() ? status : "History: /rm auctionhistory";
+            g.text(font, fit(note, PW - 172), x + 165, y + 54, GRAY);
+        });
         text(x + 9, y + 66, "/craft and Supercraft track paid costs when sold.", GRAY);
         text(x + 9, y + 80, "Log other craft sales manually using proceeds after fees.", GRAY);
         EditBox cost = craftAmount(x + 9, y + 94, "Ingredient cost");
