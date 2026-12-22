@@ -45,6 +45,16 @@ public class ReclaimedAlertsClient implements ClientModInitializer {
             private void chat(Component c) {
                 mc.execute(() -> { if (mc.player == null) return; if (!Msg.chat(mc.player, mc.gui, c) && !reported[0]) { reported[0] = true; Msg.report(debug, mc.player, mc.gui); } });
             }
+            private long lastTone;
+            public void tone(double gain) {
+                mc.execute(()->{
+                    long now=System.currentTimeMillis();
+                    if(mc.player==null||now-lastTone<600)return;
+                    lastTone=now;
+                    mc.player.playSound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP,0.45f,
+                        gain>=5_000_000?1.9f:gain>=1_000_000?1.4f:0.95f);
+                });
+            }
             public void say(String text) { chat(prefix().append(Component.literal(text).withStyle(ChatFormatting.WHITE))); }
             public void alert(String title, String detail, String cmd, String hover) {
                 ClientPacketListener source = mc.getConnection();
@@ -85,11 +95,59 @@ public class ReclaimedAlertsClient implements ClientModInitializer {
         };
         core = new AlertsCore(out, FabricLoader.getInstance().getConfigDir().resolve("reclaimedmarket-alerts.properties"));
 
+        HoverCheck.register(openAuction.getCategory(),core);
         // /rm ... is handled by this mod and is not sent to the server.
         ClientSendMessageEvents.ALLOW_COMMAND.register(command -> {
             String c = command.trim();
             if (!c.equals("rm") && !c.startsWith("rm ")) return true;
             String args = c.substring(2).trim();
+            if(args.equalsIgnoreCase("privacy")){
+                var source=mc.getConnection();
+                java.util.concurrent.CompletableFuture.delayedExecutor(120,java.util.concurrent.TimeUnit.MILLISECONDS).execute(()->mc.execute(()->{
+                    if(source==mc.getConnection()&&mc.gui.screen()==null)mc.gui.setScreen(new PrivacyScreen(core,hud));
+                }));
+                return false;
+            }
+            if(args.equalsIgnoreCase("goal")||args.toLowerCase(java.util.Locale.ROOT).startsWith("goal ")){
+                var source=mc.getConnection();
+                java.util.concurrent.CompletableFuture.delayedExecutor(120,java.util.concurrent.TimeUnit.MILLISECONDS).execute(()->mc.execute(()->{
+                    if(source==mc.getConnection()&&mc.gui.screen()==null)mc.gui.setScreen(new CoachScreen(hud.coach));
+                }));
+                return false;
+            }
+            String tool=args.split(" +",2)[0].toLowerCase(java.util.Locale.ROOT);
+            if(List.of("tools","check","craft","portfolio","history","sniper","watch","unwatch","sounds").contains(tool)){
+                if(tool.equals("portfolio")||tool.equals("history")){
+                    String page=args.substring(tool.length()).strip();
+                    int number=page.matches("[0-9]{1,6}")?Integer.parseInt(page):1;
+                    var source=mc.getConnection();
+                    java.util.concurrent.CompletableFuture.delayedExecutor(120,java.util.concurrent.TimeUnit.MILLISECONDS).execute(()->mc.execute(()->{
+                        if(source==mc.getConnection()&&mc.gui.screen()==null)
+                            mc.gui.setScreen(new LedgerScreen(hud.tracker,null,tool.equals("history"),number));
+                    }));
+                    return false;
+                }
+                var stock=new java.util.HashMap<String,Integer>();
+                if(tool.equals("craft")&&mc.player!=null&&ItemTips.onHypixel()){
+                    for(int i=0;i<36;i++){
+                        var stack=mc.player.getInventory().getItem(i);
+                        var data=stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+                        if(data==null)continue;
+                        var tag=data.copyTag();
+                        String id=tag.getCompound("ExtraAttributes").orElse(tag).getStringOr("id","");
+                        if(!id.isBlank())stock.merge(id,stack.getCount(),Integer::sum);
+                    }
+                }
+                var source=mc.getConnection();
+                Thread worker=new Thread(()->{
+                    try{
+                        var lines=core.smart(args,stock);
+                        mc.execute(()->{if(mc.getConnection()==source)lines.forEach(out::say);});
+                    }catch(Exception e){out.say("Could not load this tool. Check the market feed and try again.");}
+                },"reclaimed-tools");
+                worker.setDaemon(true);worker.start();
+                return false;
+            }
             boolean alertsMenu = args.equalsIgnoreCase("alerts");
             boolean blocksMenu = args.equalsIgnoreCase("blocks");
             if (args.isEmpty() || args.equalsIgnoreCase("menu") || alertsMenu || blocksMenu) {
@@ -197,6 +255,7 @@ public class ReclaimedAlertsClient implements ClientModInitializer {
             ClientReceiveMessageEvents.GAME.register(trackMessage);
             ClientReceiveMessageEvents.GAME_CANCELED.register(trackMessage::onReceiveGameMessage);
         } catch (Throwable t) { System.out.println("[Reclaimed Flip] Bazaar tracker could not read chat on this version: " + t); }
+        hud.coach=new ProfitCoach(cfg.resolve("rf-goal.json"),hud.tracker,core,out);
         core.trackEstimates(hud.tracker);
         hud.register();
         listingHud.register();
@@ -205,6 +264,8 @@ public class ReclaimedAlertsClient implements ClientModInitializer {
                 .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
         ModUpdates updates = new ModUpdates(installedVersion);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            hud.coach.tracking=hud.trackOn()&&hud.matchPurchases();
+            hud.coach.tick(client.player!=null&&ItemTips.onHypixel(),System.currentTimeMillis());
             crafts.tick(client);
             alertClicks.connectionChanged(client.getConnection());
             updates.tick(client, version -> showUpdate(client, installedVersion, version));
@@ -215,6 +276,7 @@ public class ReclaimedAlertsClient implements ClientModInitializer {
         });
         hud.startSharing(core);
         core.start();
+        core.startWatches(ItemTips::onHypixel);
         core.startBidAlerts(ItemTips::onHypixel);
         if (!ItemTips.register(core)) System.out.println("[Reclaimed Flip] Item tooltips are not available on this version. Alerts still work.");
     }

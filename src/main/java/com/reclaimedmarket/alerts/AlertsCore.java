@@ -32,6 +32,7 @@ public final class AlertsCore {
         boolean ready();                              // true while a world is loaded and messages can be shown
         void say(String text);                        // a plain info line in chat
         void alert(String title, String detail, String cmd, String hover); // a flip alert in chat (two lines). cmd and hover can be empty
+        default void tone(double gain) {}
         void bar(String text);                        // a short line above the hotbar
     }
 
@@ -44,13 +45,14 @@ public final class AlertsCore {
 
     public static final String DEFAULT_URL = "https://reclaimedflip.com";
     public String base = DEFAULT_URL;
+    volatile boolean externalHistory,uuidTips,listingQuotes=true;
     public boolean chat = true, bar = true, tips = true;
     public int maxPerPoll = 3, pollSeconds = 1;
     /** "market" opens in game, "fill" fills chat, and "open" opens the website. */
     public volatile String click = "market";
     public boolean seenNotice = false;
     // Your own alert filters. They apply when the mod uses the shared server (reclaimedflip.com), whose settings nobody can change from here.
-    public boolean alertsOn = true, kBz = true, kCrb = true;
+    public volatile boolean alertsOn = true, kBz = true, kCrb = true;
     public volatile boolean kAh, kCra, kBid;
     public double minProfit = 0, minAhProfit = 0, purse = 0; public int minConf = 0;   // purse: coins you can spend on one flip. Alerts stay off until it is set.
     private boolean warnedPurse = false;
@@ -93,6 +95,155 @@ public final class AlertsCore {
     }
 
     // ---- config ----
+    boolean tonesOn(){return sounds;}
+    synchronized void toggleTones(){sounds=!sounds;save();}
+    String bidWindow(){return !kBid?"Off":sniperSeconds==0?"All bids":sniperSeconds+"s";}
+    synchronized void nextWindow(){
+        sniperSeconds=!kBid?60:switch(sniperSeconds){case 60->90;case 90->180;case 180->0;default->-1;};
+        kBid=sniperSeconds>=0;
+        if(!kBid)sniperSeconds=0;
+        save();
+    }
+    static List<String> check(JsonObject item){
+        var lines=new ArrayList<String>();
+        lines.add(item.get("name").getAsString()+" · base market risk check");
+        long now=item.get("now").getAsLong();
+        if(item.get("bazaar") instanceof JsonObject b){
+            double bid=b.get("buy_order").getAsDouble(),ask=b.get("sell_offer").getAsDouble();
+            long age=now-b.get("updated_at").getAsLong();
+            if(age<0||age>=120000||bid<=0||ask<=0)return List.of("Missing or stale Bazaar market.");
+            lines.add("Bid "+shortNum(bid)+" · ask "+shortNum(ask)+" · "+age/1000+"s old");
+            if(ask>bid*1.3)lines.add("Warning · spread above 30%. Check depth.");
+            if(Math.min(b.get("buy_week").getAsDouble(),b.get("sell_week").getAsDouble())<1000)
+                lines.add("Warning · fewer than 1k units on one side this week.");
+            var prices=new ArrayList<Double>();
+            for(var e:b.getAsJsonArray("points")){
+                var point=e.getAsJsonObject();
+                double price=point.get("sell").getAsDouble();
+                if(price>0&&point.get("ts").getAsLong()<now-600000)prices.add(price);
+            }
+            prices.sort(Double::compare);
+            if(prices.size()<5)lines.add("Limited price history.");
+            else{
+                double median=prices.get(prices.size()/2);
+                lines.add("Earlier ask median "+shortNum(median)+" · "+prices.size()+" samples");
+                if(ask>median*1.3)lines.add("Warning · ask over 30% above recent median.");
+            }
+        }else if(item.get("auction") instanceof JsonObject a){
+            int sales=a.get("sold_24h").getAsInt(),listings=a.get("listings").getAsInt();
+            lines.add(sales+" sales in 24h · "+listings+" listings · check variants");
+            if(sales<5||listings<2)lines.add("Warning · thin market.");
+            if(!a.has("updated_at")||a.get("updated_at").isJsonNull()||now-a.get("updated_at").getAsLong()>=300000)
+                lines.add("Warning · stale or missing listing data.");
+            else if(!a.getAsJsonArray("lowest").isEmpty() && a.get("recent_median") instanceof com.google.gson.JsonPrimitive median){
+                double bin=a.getAsJsonArray("lowest").get(0).getAsDouble();
+                lines.add("BIN "+shortNum(bin)+" · recent median "+shortNum(median.getAsDouble()));
+                if(bin>median.getAsDouble()*1.3)lines.add("Warning · BIN over 30% above median.");
+            }
+            if(a.get("pricing_warning") instanceof com.google.gson.JsonPrimitive warn)lines.add(warn.getAsString());
+        }else lines.add("No supported market data.");
+        lines.add("Signals only. They cannot rule out manipulation.");
+        return lines;
+    }
+    private volatile int sniperSeconds;
+    private volatile boolean sounds;
+    private final java.util.concurrent.CopyOnWriteArrayList<SmartTools.Watch> watches=new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final java.util.Set<SmartTools.Watch> fired=java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private JsonObject detail(String id)throws Exception {
+        return JsonParser.parseString(get("/api/items/detail?id="+java.net.URLEncoder.encode(id,StandardCharsets.UTF_8))).getAsJsonObject();
+    }
+    List<String> smart(String args,java.util.Map<String,Integer> stock) throws Exception {
+        String[] fields=args.split(" +",2);
+        String cmd=fields[0].toLowerCase(Locale.ROOT), arg=fields.length==1?"":fields[1].trim();
+        if(cmd.equals("tools"))return List.of("Reclaimed Flip · /rm commands",
+            "goal · check <item> · craft <item> · portfolio [page] · history",
+            "sniper 90 (seconds) or off · sounds on/off",
+            "watch below 20k Absolute Ender Pearl · watch above 25k Absolute Ender Pearl",
+            "watch · unwatch <number> · diagnostics");
+        if(cmd.equals("sounds")){
+            if(!arg.matches("on|off"))return List.of("Use /rm sounds on or off.");
+            sounds=arg.equals("on");save();return List.of("Profit tones "+arg);
+        }
+        if(cmd.equals("sniper")){
+            if(!shared())return List.of("Bid alerts require the shared feed.");
+            if(arg.equals("off")){kBid=false;sniperSeconds=0;save();return List.of("Bid alerts off.");}
+            if(!arg.matches("[0-9]{2,3}")||Integer.parseInt(arg)<30||Integer.parseInt(arg)>600)
+                return List.of("Use /rm sniper 30–600 seconds or off. Current window: "+sniperSeconds+"s.");
+            sniperSeconds=Integer.parseInt(arg);kBid=true;save();
+            return List.of("Bid alerts · final "+sniperSeconds+"s. Set /rm purse and turn alerts on. Bids are manual.");
+        }
+        if(cmd.equals("craft")||cmd.equals("check")){
+            if(arg.isBlank())return List.of("Use /rm "+cmd+" Greater Backpack");
+            var exact=exactCraftItems(arg,"both");
+            if(exact.isEmpty())exact=exactCraftItems(arg,"catalog");
+            if(exact.size()!=1)return List.of("Use one exact item name. Try /rm find "+arg);
+            var item=detail(exact.getFirst()[0]);
+            if(cmd.equals("craft"))return SmartTools.plan(item,stock);
+            var result=new ArrayList<>(check(item));
+            if(tracker!=null && item.get("bazaar") instanceof JsonObject b && item.has("tax_pct")){
+                long age=item.get("now").getAsLong()-b.get("updated_at").getAsLong();
+                if(age>=0 && age<120000){
+                    double net=b.get("buy_order").getAsDouble()*(1-item.get("tax_pct").getAsDouble()/100);
+                    String mark=tracker.mark(item.get("name").getAsString(),net);
+                    if(!mark.isEmpty())result.add(mark);
+                }
+            }
+            return result;
+        }
+        if(cmd.equals("unwatch")){
+            synchronized(this){
+                int n=arg.matches("[1-5]")?Integer.parseInt(arg):0;
+                if(n==0||n>watches.size())return List.of("Use /rm watch to find the number.");
+                var old=watches.remove(n-1);fired.remove(old);save();return List.of("Removed "+old.label());
+            }
+        }
+        if(arg.isBlank()){
+            var rows=new ArrayList<String>();
+            for(var w:watches)rows.add((rows.size()+1)+". "+w.label());
+            rows.add("/rm watch below 20k Absolute Ender Pearl · above uses instant sell, below uses instant buy.");
+            return rows;
+        }
+        String[] spec=arg.split(" +",3);
+        if(spec.length!=3||!spec[0].matches("above|below")||!spec[1].matches("[0-9]+([.][0-9]+)?[kKmMbB]?"))
+            return List.of("Use /rm watch above 25k Absolute Ender Pearl");
+        double limit=parseCoins(spec[1]);
+        if(!(limit>0&&limit<=1e12))return List.of("Invalid price.");
+        var matches=exactCraftItems(spec[2],"bazaar");
+        if(matches.size()!=1)return List.of("Use the exact Bazaar item name.");
+        var m=matches.getFirst();
+        var w=new SmartTools.Watch(m[0],m[1],spec[0].equals("below"),limit);
+        synchronized(this){
+            if(watches.size()>=5)return List.of("Five watches active. Remove one with /rm unwatch <number>.");
+            watches.addIfAbsent(w);save();
+        }
+        return List.of("Watching "+w.label()+" while Hypixel alerts are on.");
+    }
+
+    void startWatches(java.util.function.BooleanSupplier online){
+        Thread worker=new Thread(()->{
+            while(running){
+                long delay=60000;
+                for(var watch:watches){
+                    if(!alertsOn||!out.ready()||!online.getAsBoolean())break;
+                    try{
+                        double price=watch.quote(detail(watch.id()));
+                        if(!Double.isFinite(price)||price<=0)continue;
+                        if(!watch.hit(price)){fired.remove(watch);continue;}
+                        if(watches.contains(watch)&&alertsOn&&out.ready()&&online.getAsBoolean()&&(chat||bar)&&fired.add(watch)){
+                            String msg=watch.label()+" · now "+String.format(Locale.ROOT,"%,.1f",price);
+                            if(chat)out.say(msg);if(bar)out.bar(msg);
+                            if(sounds)out.tone(0);
+                        }
+                    }catch(RateLimited e){delay=Math.max(delay,e.delayMillis);break;}
+                    catch(Exception ignored){}
+                }
+                try{Thread.sleep(delay);}catch(InterruptedException done){return;}
+            }
+        },"reclaimed-watch");
+        worker.setDaemon(true);worker.start();
+    }
+
     private void load() {
         Properties p = new Properties();
         try (InputStream in = Files.newInputStream(configFile)) { p.load(in); } catch (IOException ignored) { }
@@ -101,6 +252,9 @@ public final class AlertsCore {
         if (!"3".equals(p.getProperty("configVersion")) && base.equals("http://127.0.0.1:8765")) base = DEFAULT_URL;
         chat = Boolean.parseBoolean(p.getProperty("chat", "true"));
         bar = Boolean.parseBoolean(p.getProperty("bar", "true"));
+        uuidTips=Boolean.parseBoolean(p.getProperty("uuidTips","false"));
+        externalHistory=Boolean.parseBoolean(p.getProperty("skyCoflHistory","false"));
+        listingQuotes=Boolean.parseBoolean(p.getProperty("listingQuotes","true"));
         tips = Boolean.parseBoolean(p.getProperty("tips", "true"));
         maxPerPoll = clamp(p.getProperty("maxPerPoll", "3"), 1, 10, 3);
         pollSeconds = clamp(p.getProperty("pollSeconds", "1"), 1, 60, 1);
@@ -116,6 +270,12 @@ public final class AlertsCore {
         boolean auctionDefaultsApplied = Boolean.parseBoolean(p.getProperty("auctionDefaultsApplied", "false"));
         kAh = auctionDefaultsApplied && Boolean.parseBoolean(p.getProperty("kAh", "false"));
         kCra = auctionDefaultsApplied && Boolean.parseBoolean(p.getProperty("kCra", "false"));
+        sounds=Boolean.parseBoolean(p.getProperty("tones","false"));
+        sniperSeconds=clamp(p.getProperty("sniperSeconds","0"),0,600,0);
+        try{
+            var array=new com.google.gson.Gson().fromJson(p.getProperty("watches","[]"),SmartTools.Watch[].class);
+            if(array!=null)for(var w:array)if(w!=null&&w.id()!=null&&w.name()!=null&&w.limit()>0&&watches.size()<5)watches.addIfAbsent(w);
+        }catch(RuntimeException ignored){}
         kBid = Boolean.parseBoolean(p.getProperty("kBid", "false"));
         minProfit = p.containsKey("profitUnit") ? parseDouble(p.getProperty("minProfit", "0"), 0) : 0;   // an older config held a whole-batch amount: start again from Any
         minAhProfit = parseDouble(p.getProperty("minAhProfit", "0"), 0);
@@ -127,8 +287,11 @@ public final class AlertsCore {
         try { return Math.max(lo, Math.min(hi, Integer.parseInt(s.trim()))); } catch (NumberFormatException e) { return def; }
     }
 
-    private synchronized void save() {
+    synchronized void save() {
         Properties p = new Properties();
+        p.setProperty("uuidTips",String.valueOf(uuidTips));
+        p.setProperty("skyCoflHistory",String.valueOf(externalHistory));
+        p.setProperty("listingQuotes",String.valueOf(listingQuotes));
         p.setProperty("url", base); p.setProperty("chat", String.valueOf(chat)); p.setProperty("bar", String.valueOf(bar)); p.setProperty("tips", String.valueOf(tips));
         p.setProperty("maxPerPoll", String.valueOf(maxPerPoll)); p.setProperty("pollSeconds", String.valueOf(pollSeconds));
         p.setProperty("click", click); p.setProperty("seenNotice", String.valueOf(seenNotice)); p.setProperty("alertsOn", String.valueOf(alertsOn)); p.setProperty("kBz", String.valueOf(kBz)); p.setProperty("kAh", String.valueOf(kAh)); p.setProperty("kCrb", String.valueOf(kCrb)); p.setProperty("kCra", String.valueOf(kCra));
@@ -136,6 +299,9 @@ public final class AlertsCore {
         p.setProperty("configVersion", "3");
         if (shared()) p.setProperty("fastAlertDefaults", "true");
         p.setProperty("auctionDefaultsApplied", "true");
+        p.setProperty("tones",Boolean.toString(sounds));
+        p.setProperty("sniperSeconds",Integer.toString(sniperSeconds));
+        p.setProperty("watches",new com.google.gson.Gson().toJson(watches));
         p.setProperty("kBid", String.valueOf(kBid));
         try (OutputStream o = Files.newOutputStream(configFile)) { p.store(o, "Reclaimed Flip Alerts. url is where prices come from: https://reclaimedflip.com by default, or http://127.0.0.1:8765 for Reclaimed Flip running on this PC."); } catch (IOException ignored) { }
     }
@@ -223,7 +389,7 @@ public final class AlertsCore {
 
     /** One block entry against one alert. Understands a bazaar: or auction: start, #ITEM_ID, plain words in the name, and "with:" rules that look for words in the item's description
      *  (reforge, stars, recomb, books, ultimate enchant, gems, runes, skins). A rule like sharpness>=6 works when the description shows a number next to the word. */
-    private static boolean blockHits(String raw, String kind, String nm, double price, String itemId, AuctionBlockFields.Build build) {
+    static boolean blockHits(String raw, String kind, String nm, double price, String itemId, AuctionBlockFields.Build build) {
         String b = raw == null ? "" : raw.trim().toLowerCase(java.util.Locale.ROOT);
         if (b.isEmpty()) return false;
         java.util.regex.Matcher um = java.util.regex.Pattern.compile("\\s+under:(\\S+)$").matcher(b);      // "... under:5m": only block when the price is below that
@@ -363,7 +529,7 @@ public final class AlertsCore {
                 res.add(alertStatus());
                 res.add("Purse: " + (purse > 0 ? shortNum(purse) : "not set (alerts are off until you set it: /rm purse 50m)") + ".");
                 res.add("Smallest profit: Bazaar " + shortNum(minProfit) + ", Auction " + shortNum(minAhProfit) + ". Lowest confidence: " + minConf + ".");
-                res.add("Commands: /rm on|off, purse, profit, ahprofit, conf, bazaar|auction|bids|craftbz|craftah on|off, block, unblock, blocked, blocks, find, stats, chat, bar, tips, click, alerts, menu, dev.");
+                res.add("Commands: /rm privacy, tools, on|off, purse, profit, ahprofit, conf, bazaar|auction|bids|craftbz|craftah on|off, block, unblock, blocked, blocks, find, stats, chat, bar, tips, click, alerts, menu, dev.");
                 return res;
             default:
                 res.add("That setting is fixed on the shared server (reclaimedflip.com). To change it, run your own Reclaimed Flip and set url=http://127.0.0.1:8765 in the mod config.");
@@ -559,7 +725,7 @@ public final class AlertsCore {
         // One profit number: on one item for the Bazaar (when the server sends it), the item's own profit for the Auction.
         boolean bzKind = f[1].equals("bazaar") || f[1].equals("craft_bz");
         String profitTxt = shortNum(bzKind && f.length > 7 ? parseDouble(f[7], 0) : parseLong(f[3], 0));
-        String gain = "+" + profitTxt + " profit";
+        String gain = "+" + profitTxt + " est. profit";
         String hover = name + "\n" + kind + "\n" + detail + "\nProfit " + profitTxt + ", confidence " + conf;
         if (f.length > 10 && (f[1].equals("auction") || f[1].equals("gear"))) {
             var build = AuctionBlockFields.Build.parse(f[10]);
@@ -567,6 +733,11 @@ public final class AlertsCore {
             if (!build.recomb().isEmpty()) hover += "\nRecomb: " + build.recomb();
             if (build.stars() >= 0) hover += " · Stars: " + build.stars();
         }
+        double amount=bzKind&&f.length>7?parseDouble(f[7],0):parseDouble(f[3],0);
+        String risk=SmartTools.risk((int)parseLong(conf,0),amount,f.length>8?parseDouble(f[8],0):0);
+        hover+="\n"+risk+"\nEstimated profit. Verify current competition.";
+        detail+=" · "+risk;
+        if(sounds&&(chat||bar))out.tone(amount);
         if (chat) out.alert(name + "  " + gain, kind + ": " + detail, cmd, hover);
         if (bar) out.bar(name + ": " + gain);
     }
@@ -888,7 +1059,7 @@ public final class AlertsCore {
             String uuid = row.get("uuid").getAsString();
             String command = "/viewauction " + uuid;
             long ends = row.get("ends").getAsLong();
-            if (ends <= now || shown.containsKey(uuid) || auctionCommand(command) == null) continue;
+            if ((sniperSeconds>0 && ends-now>sniperSeconds*1000L) || ends <= now || shown.containsKey(uuid) || auctionCommand(command) == null) continue;
             double amount = row.get("amount").getAsDouble();
             double ceiling = Math.floor(Math.min(purse, row.get("net").getAsDouble() - Math.max(1, minAhProfit)));
             if (!Double.isFinite(ceiling) || !Double.isFinite(amount) || ceiling <= amount
@@ -902,6 +1073,8 @@ public final class AlertsCore {
             long seconds = Math.max(1, (ends - now + 999) / 1000);
             String detail = (row.get("has_bid").getAsBoolean() ? "Current bid " : "Starting bid ")
                     + shortNum(amount) + " · Max bid " + shortNum(ceiling) + " · " + seconds + "s left";
+            detail+=" · "+row.get("confidence").getAsInt()+"/100";
+            if(sounds)out.tone(row.get("net").getAsDouble()-amount);
             if (chat) out.alert(name + " · Bid auction", detail, command,
                     "Estimated bid ceiling based on comparable BIN sales after fees. Check the next bid in game.");
             if (bar) out.bar(name + " · Max bid " + shortNum(ceiling));
@@ -911,8 +1084,8 @@ public final class AlertsCore {
     }
 
     // ---- http ----
-    private static final class RateLimited extends IOException {
-        private final long delayMillis;
+    static final class RateLimited extends IOException {
+        final long delayMillis;
 
         private RateLimited(String retryAfter) {
             super("HTTP 429");
@@ -922,7 +1095,7 @@ public final class AlertsCore {
 
     private String get(String path) throws Exception { return get(path, 5); }
 
-    private String get(String path, int timeoutSeconds) throws Exception {
+    String get(String path, int timeoutSeconds) throws Exception {
         HttpRequest r = HttpRequest.newBuilder(URI.create(base + path)).timeout(Duration.ofSeconds(timeoutSeconds)).header("User-Agent", "ReclaimedFlipMod/0.6").GET().build();
         HttpResponse<String> resp = HTTP.send(r, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         if (resp.statusCode() == 429) throw new RateLimited(resp.headers().firstValue("Retry-After").orElse("60"));

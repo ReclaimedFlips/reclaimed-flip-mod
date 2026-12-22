@@ -54,10 +54,15 @@ final class ItemTips {
 
     @SuppressWarnings("unchecked")
     private static void add(AlertsCore core, Object[] args) {
-        if (!core.tips || args == null || !onHypixel()) return;
+        if ((!core.tips && !core.uuidTips) || args == null || !onHypixel()) return;
         List<Object> lines = null;
         for (Object a : args) if (a instanceof List) lines = (List<Object>) a;
         if (lines == null || lines.isEmpty() || !(lines.get(0) instanceof Component)) return;
+        if(core.uuidTips && args[0] instanceof ItemStack hovered){
+            String id=HoverCheck.uuid(hovered);
+            if(!id.isEmpty()) lines.add(Component.literal("Item UUID: "+id).withStyle(ChatFormatting.DARK_AQUA));
+        }
+        if(!core.tips)return;
         String name = ((Component) lines.get(0)).getString();
         if (name == null || name.isBlank() || name.length() > 80) return;
         String request = null;

@@ -102,7 +102,7 @@ public class SettingsScreen extends Screen {
     private static final int GOLD = 0xFFF0B93A, TEAL = 0xFF7FD6DC, WHITE = 0xFFEDEDED, GRAY = 0xFF9FB4B8;
     private static final int ROW = 25, HEAD = 20, PAD = 4, PW = 360;
     private static final int ALERTS_TAB = 2;
-    private static final String[] TABS = {"Bazaar", "Auctions", "Alerts", "Search", "Stats", "Profit"};
+    private static final String[] TABS = {"Bazaar", "Auctions", "Alerts", "Search", "Stats", "Profit", "Tools"};
 
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractBackground(g, mouseX, mouseY, delta);
@@ -180,7 +180,7 @@ public class SettingsScreen extends Screen {
             addRenderableWidget(Button.builder(label, btn -> { if (tab != idx) { tab = idx; boxText = ""; if (idx == 4 && statRows.isEmpty()) loadStats(); rebuild(); } }).bounds(x + i * (tw + 4), 32, tw, 18).build());
         }
         deco.add(g -> g.fill(x + tab * (tw + 4), 50, x + tab * (tw + 4) + tw, 52, GOLD));
-        if (tab == 0) initBazaarTab(); else if (tab == 1) initAuctionTab(); else if (tab == ALERTS_TAB) initGeneralTab(); else if (tab == 3) initSearchTab(); else if (tab == 4) initStatsTab(); else initProfitTab();
+        if (tab == 0) initBazaarTab(); else if (tab == 1) initAuctionTab(); else if (tab == ALERTS_TAB) initGeneralTab(); else if (tab == 3) initSearchTab(); else if (tab == 4) initStatsTab(); else if(tab==6)initToolsTab(); else initProfitTab();
         addRenderableWidget(Button.builder(Component.literal("Done"), btn -> this.onClose()).bounds(x + PW - 56, 6, 56, 18).build());
         addRenderableWidget(Button.builder(Component.literal("Join our Discord"), btn -> Link.open(Link.DISCORD))
                 .bounds(x + (PW - 150) / 2, this.height - 24, 150, 18).build());
@@ -232,6 +232,23 @@ public class SettingsScreen extends Screen {
             text(px() + 9, previewY, "[RM]  Necromancer Sword  +504k estimated", TEAL);
             text(px() + 9, previewY + 10, "Auction: Buy 4.2M, typical sale 4.8M", GRAY);
         }
+    }
+
+    private void initToolsTab(){
+        int x=px(),y=card(56,"Flip tools",HEAD+6*ROW+PAD);
+        row(y,0,"Portfolio","Search purchases and crafting costs","View",b->Minecraft.getInstance().gui.setScreen(new LedgerScreen(hud.tracker,this,false,1)));
+        row(y+ROW,1,"Profit history","See gains and losses by market","View",b->Minecraft.getInstance().gui.setScreen(new LedgerScreen(hud.tracker,this,true,1)));
+        row(y+2*ROW,2,"Profit tones","Pitch changes at 1M and 5M",onOff(core.tonesOn()),b->{core.toggleTones();rebuild();});
+        row(y+3*ROW,3,"Ending soon","Manual bids only. Use /rm sniper 90",core.shared()?core.bidWindow():"Shared only",b->{
+            if(!core.shared())return;
+            core.nextWindow();
+            s.put("alert_bids",core.kBid?"1":"0");
+            rebuild();
+        });
+        text(x+9,y+4*ROW+6,"Craft guide   /rm craft Greater Backpack",WHITE);
+        text(x+9,y+4*ROW+21,"Price alert   /rm watch below 20k Absolute Ender Pearl",WHITE);
+        if(hud!=null&&hud.coach!=null)addRenderableWidget(Button.builder(Component.literal("Profit Coach"),b->Minecraft.getInstance().gui.setScreen(new CoachScreen(hud.coach))).bounds(x+8,y+4*ROW+33,PW/2-10,17).build());
+        addRenderableWidget(Button.builder(Component.literal("Privacy"),b->Minecraft.getInstance().gui.setScreen(new PrivacyScreen(core,hud))).bounds(x+PW/2+2,y+4*ROW+33,PW/2-10,17).build());
     }
 
     private void initGeneralTab() {

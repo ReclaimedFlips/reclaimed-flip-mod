@@ -117,12 +117,13 @@ public final class BzTracker {
     private static final class Lot {
         double units;
         final double perUnit, estimate;
-        final long buyOrder;
-        Lot(double units, double perUnit, double estimate) {
-            this(units, perUnit, estimate, 0);
-        }
-        Lot(double units, double perUnit, double estimate, long buyOrder) {
-            this.units = units; this.perUnit = perUnit; this.estimate = estimate; this.buyOrder = buyOrder;
+        final long buyOrder,time;
+        final String name;
+        Lot(Event e, double perUnit, double estimate, long buyOrder) {
+            this.time=e.ts;
+            this.name=e.item;
+            this.units=e.units;
+            this.perUnit = perUnit; this.estimate = estimate; this.buyOrder = buyOrder;
         }
     }
 
@@ -229,7 +230,7 @@ public final class BzTracker {
 
     private void addAuctionMaterials(Event purchase) {
         auctionMaterials.computeIfAbsent(itemKey(purchase.item), key -> new ArrayDeque<>())
-                .addLast(new Lot(purchase.units, purchase.coins / purchase.units, Double.NaN));
+                .addLast(new Lot(purchase, purchase.coins / purchase.units, Double.NaN, 0));
     }
 
     private void applyAuctionSale(Event sale) {
@@ -253,6 +254,7 @@ public final class BzTracker {
             double net = sale.coins * (purchased / sale.units) - cost;
             auctionProfit += net;
             auctionSales++;
+            pastAuctions.add(new SessionProfit.Sale(sale.ts, sale.item, net));
             SessionProfit.remember(recentAuctions, new SessionProfit.Sale(sale.ts, sale.item, net));
         }
         if (units > 1e-9) {
@@ -325,7 +327,7 @@ public final class BzTracker {
 
     private void addCraftBatch(Event batch) {
         craftStock.computeIfAbsent(itemKey(batch.item), key -> new ArrayDeque<>())
-                .addLast(new Lot(batch.units, batch.coins > 0 ? batch.coins / batch.units : Double.NaN, Double.NaN));
+                .addLast(new Lot(batch, batch.coins > 0 ? batch.coins / batch.units : Double.NaN, Double.NaN, 0));
     }
 
     private double matchCraftSale(Event sale) {
@@ -353,6 +355,7 @@ public final class BzTracker {
             craftProceeds += received;
             craftProfit += net;
             craftSales++;
+            pastCrafts.add(new SessionProfit.Sale(sale.ts, sale.item, net));
             SessionProfit.remember(recentCrafts, new SessionProfit.Sale(sale.ts, sale.item, net));
         }
         if (matched - costedUnits > 1e-9) {
@@ -421,7 +424,7 @@ public final class BzTracker {
         String key = itemKey(e.item);
         if (e.buy) {
             long order = e.receipt == Receipt.BUY_ORDER ? ++buyOrders : 0;
-            stock.computeIfAbsent(key, k -> new ArrayDeque<>()).addLast(new Lot(e.units, e.coins / e.units, estimate, order));
+            stock.computeIfAbsent(key, k -> new ArrayDeque<>()).addLast(new Lot(e, e.coins / e.units, estimate, order));
             return;
         }
         matchPurchaseSale(e, matchPurchases ? stock.get(key) : null, -1);
@@ -530,6 +533,75 @@ public final class BzTracker {
     }
 
     // ---- storage: one tab separated line per event, replayed on start. Local file only. ----
+    private final List<SessionProfit.Sale> pastCrafts=new ArrayList<>(),pastAuctions=new ArrayList<>();
+    synchronized ProfitCoach.Book coachBook(long today){return coachBook(today,0);}
+    synchronized ProfitCoach.Book coachBook(long today,long since){
+        var b=new ProfitCoach.Book(today);
+        for(var f:flips)b.record(0,f.ts,f.item,f.profit());
+        for(var f:pastCrafts)b.record(1,f.ts(),f.item(),f.coins());
+        for(var f:pastAuctions)b.record(2,f.ts(),f.item(),f.coins());
+        for(var inventory:List.of(stock,craftStock,auctionMaterials))
+            for(var entry:inventory.entrySet())for(var lot:entry.getValue()){
+                if(lot.units<=0||lot.time<since)continue;
+                b.open.add(entry.getKey());
+                if(Double.isFinite(lot.perUnit))b.invested+=lot.units*lot.perUnit;
+                else b.unknown=true;
+            }
+        return b;
+    }
+    synchronized String mark(String item,double net){
+        double qty=0,cost=0;
+        for(var book:List.of(stock,craftStock)){
+            var lots=book.get(itemKey(item));
+            if(lots==null)continue;
+            for(var lot:lots){
+                if(!Double.isFinite(lot.perUnit))return "Some lots lack cost. No profit estimate.";
+                qty+=lot.units;
+                cost+=lot.units*lot.perUnit;
+            }
+        }
+        if(qty<=0||net<=0||!Double.isFinite(net))return "";
+        return "Local ×"+Math.round(qty)+" · est. instant net "+BzHud.coins(net*qty)
+            +" · unrealized "+BzHud.coins(net*qty-cost)+" before slippage";
+    }
+    record Position(String name,int source,long quantity,double cost,boolean missing,long latest){}
+    synchronized List<Position> positions(){
+        var rows=new ArrayList<Position>();
+        for(var book:List.of(stock,craftStock,auctionMaterials)){
+            for(var lots:book.values()){
+                double qty=0,cost=0;
+                boolean unknown=false;
+                Lot latest=null;
+                for(var lot:lots){
+                    if(lot.units<=0)continue;
+                    qty+=lot.units;
+                    if(latest==null||lot.time>latest.time)latest=lot;
+                    if(Double.isFinite(lot.perUnit))cost+=lot.units*lot.perUnit;else unknown=true;
+                }
+                if(latest!=null)rows.add(new Position(latest.name,book==stock?0:book==craftStock?1:2,
+                    Math.round(qty),cost,unknown,latest.time));
+            }
+        }
+        return rows;
+    }
+
+    record Result(int count,double coins){}
+    synchronized Result[] results(int days){
+        var zone=java.time.ZoneId.systemDefault();
+        var today=java.time.LocalDate.now(zone);
+        long start=days==0?0:today.minusDays(days-1).atStartOfDay(zone).toInstant().toEpochMilli();
+        long end=today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
+        var bz=flips.stream().filter(f->f.ts>=start&&f.ts<end).mapToDouble(Flip::profit).summaryStatistics();
+        var result=new Result[3];
+        result[0]=new Result((int)bz.getCount(),bz.getSum());
+        int i=1;
+        for(var sales:List.of(pastCrafts,pastAuctions)){
+            var stats=sales.stream().filter(s->s.ts()>=start&&s.ts()<end).mapToDouble(SessionProfit.Sale::coins).summaryStatistics();
+            result[i++]=new Result((int)stats.getCount(),stats.getSum());
+        }
+        return result;
+    }
+
     private void load() {
         if (file == null || !Files.exists(file)) return;
         try {
@@ -589,7 +661,7 @@ public final class BzTracker {
 
     /** Deletes the saved history on this PC and starts from nothing. */
     public synchronized void clearAll(long now) {
-        stock.clear(); craftStock.clear(); auctionMaterials.clear(); flips.clear(); quotes.clear();
+        stock.clear(); craftStock.clear(); auctionMaterials.clear(); flips.clear(); pastCrafts.clear(); pastAuctions.clear(); quotes.clear();
         buyOrders = 0;
         newSession(now);
         if (file != null) try { Files.deleteIfExists(file); } catch (IOException ignored) { }

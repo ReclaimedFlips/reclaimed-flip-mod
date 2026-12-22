@@ -97,6 +97,7 @@ final class ListingHud {
             setContext(null);
             if (now - lastContainer > SIGN_TRANSITION_MS) forget();
         }
+        if (!core.listingQuotes) { quote=null; return; }
         if (context == null || pending || now < nextRequest) return;
         Context requested = context;
         nextRequest = now + REFRESH_MS;
@@ -335,6 +336,16 @@ final class ListingHud {
                     : data.has("pet_details_missing") ? "Pet details unavailable" : "Matching BIN unavailable";
             lines.add(Double.isFinite(bin) ? "Matching BIN: " + coins(bin) + (context.quantity() > 1 ? " / item" : "")
                     : quote == null ? "Checking matching BIN…" : missingBin);
+            if(Double.isFinite(paid)&&paid>0){
+                long floor=SmartTools.breakEven(paid);
+                if(floor>0)lines.add("Break-even ~"+String.format("%,d",floor));
+                double target=Math.floor(bin*context.quantity())-1;
+                if(Double.isFinite(target)&&target>0){
+                    double profit=SmartTools.net(target)-paid;
+                    lines.add((profit<0?"Loss at ":"Target ")+coins(target)+" · "+BzHud.coins(profit));
+                }
+                lines.add("Std. fees, excludes duration");
+            }
             return lines;
         }
         double paid = context.orderCost(), quantity = context.quantity();
@@ -354,6 +365,10 @@ final class ListingHud {
         if (Double.isFinite(suggested.target())) lines.add((known && Double.isFinite(paid) ? "Suggested sell: " : "Market sell target: ") + coins(suggested.target()) + " / item");
         else if (suggested.crossesBid()) lines.add("Spread too narrow to undercut");
         else if (suggested.belowCost()) lines.add("Break-even: " + coins(suggested.breakEven()) + " / item");
+        if(Double.isFinite(suggested.breakEven())&&!suggested.belowCost())
+            lines.add("Break-even: "+String.format("%,.1f",suggested.breakEven()));
+        if(Double.isFinite(suggested.target())&&known&&Double.isFinite(paid))
+            lines.add("Est. net / item: "+BzHud.coins(suggested.target()*(1-amount(data,"tax"))-paid));
         return lines;
     }
 

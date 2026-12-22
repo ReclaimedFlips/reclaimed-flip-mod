@@ -1,4 +1,5 @@
 {
+  "key.reclaimedmarketalerts.identity": "Copy hovered UUID / Shift to check",
   "key.category.reclaimedmarketalerts.controls": "Reclaimed Flip",
   "key.reclaimedmarketalerts.open_auction": "Open latest auction alert"
 }

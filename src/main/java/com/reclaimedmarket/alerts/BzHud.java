@@ -26,6 +26,7 @@ public final class BzHud {
 
     private final Properties p = new Properties();
     private final Path file;
+    ProfitCoach coach;
     public final BzTracker tracker;
     private final CraftChatTracker craftTracker;
     final SessionProfit profit = new SessionProfit();
@@ -156,7 +157,7 @@ public final class BzHud {
                 try { Thread.sleep(120_000L); } catch (InterruptedException e) { return; }
                 try {
                     JsonObject report = leaderboardReport(System.currentTimeMillis());
-                    if (report != null) core.postJson("/api/bz/report", report.toString());
+                    if (report != null && core.shared()) core.postJson("/api/bz/report", report.toString());
                 } catch (Throwable ignored) { }
             }
         }, "reclaimed-share");
@@ -187,8 +188,38 @@ public final class BzHud {
 
     private static String clock(long ms) { long m = Math.max(ms, 0) / 60000; return (m / 60) + ":" + (m % 60 < 10 ? "0" : "") + (m % 60); }
 
+    private int[] coachPanel(GuiGraphicsExtractor g,int x,int y){
+        var mc=Minecraft.getInstance();
+        var f=mc.font;
+        int width=178,height=106;
+        if(g==null)return new int[]{width,height};
+        long now=System.currentTimeMillis();
+        double ratio=Math.clamp(coach.book.earned/coach.goal.target,0,1);
+        int mint=0xff57e5bb,gold=0xffffcb65,light=0xffeff9ff,dim=0xffa2bcca;
+        g.fill(x,y,x+width,y+height,(Math.clamp(opacity()*255/100,0,255)<<24)|0x0b1620);
+        g.fill(x,y,x+width,y+1,gold);
+        g.text(f,"PROFIT COACH",x+7,y+7,gold,false);
+        String pct=(int)(ratio*100)+"%";
+        g.text(f,pct,x+width-7-f.width(pct),y+7,mint,false);
+        g.fill(x+7,y+20,x+width-7,y+24,0xff274351);
+        g.fill(x+7,y+20,x+7+(int)((width-14)*ratio),y+24,mint);
+        String[] labels={"Earned today","Daily goal","Still needed","Time left","Need per hour"};
+        String[] values={coins(coach.book.earned),coins(coach.goal.target),coins(coach.remaining()),coach.timeLeft(now),coach.required(now)};
+        for(int i=0;i<5;i++){
+            g.text(f,labels[i],x+7,y+30+i*11,dim,false);
+            g.text(f,values[i],x+width-7-f.width(values[i]),y+30+i*11,i==0?(coach.book.earned<0?RED:mint):light,false);
+        }
+        g.fill(x+7,y+87,x+width-7,y+88,0xff274351);
+        String note=!coach.tracking?"Tracking off":coach.goal.cashSince==0?"Set cash in /rm goal":
+            coach.next==null?coach.state(now)+"  ·  /rm goal":"Next: "+coach.next.name();
+        if(f.width(note)>width-14)note=f.plainSubstrByWidth(note,width-24)+"...";
+        g.text(f,note,x+7,y+93,gold,false);
+        return new int[]{width,height};
+    }
+
     /** The panel (style B). With g == null it only measures and returns {width, height}; otherwise it draws at x, y. Parts can be switched off. */
     public int[] paint(GuiGraphicsExtractor g, int x, int y) {
+        if(coach!=null&&coach.goal.enabled&&coach.online)return coachPanel(g,x,y);
         Minecraft mc = Minecraft.getInstance();
         long now = System.currentTimeMillis();
         SessionProfit.Totals totals = sessionTotals();
@@ -256,7 +287,7 @@ public final class BzHud {
     private void draw(GuiGraphicsExtractor g) {
         if (!hudOn()) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) return;
+        if (mc.player == null || mc.gui.screen() instanceof CoachScreen || mc.gui.screen() instanceof LedgerScreen) return;
         int[] sz = paint(null, 0, 0);
         int sw = mc.getWindow().getGuiScaledWidth(), sh = mc.getWindow().getGuiScaledHeight();
         int c = corner(), x = (c == 1 || c == 3) ? sw - sz[0] - 6 : 6, y = (c == 2 || c == 3) ? sh - sz[1] - 24 : 6;
