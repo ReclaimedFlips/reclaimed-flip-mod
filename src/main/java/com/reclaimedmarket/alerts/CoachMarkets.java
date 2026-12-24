@@ -8,13 +8,13 @@ import static com.reclaimedmarket.alerts.AlertsCore.shortNum;
 final class CoachMarkets {
     static final String[] PATHS={"bazaar","crafts?kind=bazaar","crafts?kind=instant","crafts?kind=auction","auctions","kat"};
     static final int[] MASKS={9,OFFER,INSTANT,BIN,4,16};
-    static Batch load(AlertsCore core,int mask){
+    static Batch load(AlertsCore core,int mask,double limit,double minimum){
         var list=new ArrayList<Pick>();int failed=0;
         for(int i=0;i<PATHS.length;i++){
             if((mask&MASKS[i])==0)continue;
             try{
                 String json=core.get("/api/"+PATHS[i],12);
-                parse(i,mask,JsonParser.parseString(json).getAsJsonObject(),System.currentTimeMillis(),list);
+                parse(i,mask,JsonParser.parseString(json).getAsJsonObject(),System.currentTimeMillis(),list,limit,minimum);
             }catch(AlertsCore.RateLimited limited){return new Batch(list,failed+1,limited.delayMillis);}
             catch(Exception e){failed++;}
         }
@@ -27,16 +27,19 @@ final class CoachMarkets {
     }
     static String str(JsonObject o,String k){return o.get(k).getAsString().replaceAll("[\\p{Cntrl}§]","");}
     static String price(double x){return String.format(Locale.ROOT,"%,.1f",x);}
-    static SortedSet<Integer> sizes(int max,double gain){
+    static SortedSet<Integer> sizes(int max,double gain,double minimum){
         var sizes=new TreeSet<Integer>();
         for(int n:new int[]{1,2,4,8,16,32,64,128,256,384,512,640,768,1024,1536,2048,3072,4096})
             if(n<=max)sizes.add(n);
         if(max>0)sizes.add(max);
-        int floor=(int)Math.ceil(FLOOR/gain);
+        int floor=(int)Math.ceil(minimum/gain);
         if(floor>0&&floor<=max)sizes.add(floor);
         return sizes;
     }
     static void parse(int feed,int mask,JsonObject data,long now,List<Pick> picks)throws Exception{
+        parse(feed,mask,data,now,picks,Double.POSITIVE_INFINITY,FLOOR);
+    }
+    static void parse(int feed,int mask,JsonObject data,long now,List<Pick> picks,double limit,double minimum)throws Exception{
         if((mask&MASKS[feed])==0)return;
         Map<String,JsonObject> prices=new HashMap<>();
         for(var el:data.getAsJsonArray(feed==5?"rows":"entries")){
@@ -64,8 +67,8 @@ final class CoachMarkets {
                     if(feed==0){
                         if(num(r,"buy_orders")<3||num(r,"sell_orders")<3||r.get("reasons").toString().contains("jumpy"))continue;
                         // flip_units is the website's example size, not order book depth.
-                        for(int n:sizes((int)Math.min(4096,vol/1680),num(r,"profit"))){
-                            if(n*num(r,"profit")<FLOOR)continue;
+                        for(int n:sizes((int)Math.min(4096,Math.min(limit/buy,vol/1680)),num(r,"profit"),minimum)){
+                            if(n*num(r,"profit")+1e-6<minimum)continue;
                             picks.add(new Pick(0,id,name,"Bazaar",n,buy*n,num(r,"profit")*n,score,expiry,0,
                                 "Buy order "+price(buy)+" then check live sell offers",
                                 List.of("Place buy order for "+n+" at "+price(buy)+" each.",
@@ -119,14 +122,14 @@ final class CoachMarkets {
                     int max=1;
                     if(feed==1||feed==2){
                         double weekly=Math.min(num(r,"volume"),num(r,feed==1?"buy_week":"sell_week"));
-                        max=(int)Math.min(4096/qty,weekly/1680/qty);
+                        max=(int)Math.min(4096/qty,Math.min(limit/cost,weekly/1680/qty));
                         if(max<1)continue;
                     }
                     var baseSteps=steps;
                     double baseCost=cost,baseNet=net;
                     int baseQty=qty;
-                    for(int repeats:sizes(max,baseNet-baseCost)){
-                        if(repeats>1&&(baseNet-baseCost)*repeats<FLOOR)continue;
+                    for(int repeats:sizes(max,baseNet-baseCost,minimum)){
+                        if(repeats>1&&(baseNet-baseCost)*repeats+1e-6<minimum)continue;
                         steps=new ArrayList<>(baseSteps);
                         qty=baseQty*repeats;cost=baseCost*repeats;net=baseNet*repeats;
                         var plan=r.getAsJsonObject("plan");

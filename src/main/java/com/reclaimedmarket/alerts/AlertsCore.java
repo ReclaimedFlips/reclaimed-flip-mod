@@ -532,7 +532,7 @@ public final class AlertsCore {
                 res.add("Commands: /rm privacy, tools, on|off, purse, profit, ahprofit, conf, bazaar|auction|bids|craftbz|craftah on|off, block, unblock, blocked, blocks, find, stats, chat, bar, tips, click, alerts, menu, dev.");
                 return res;
             default:
-                res.add("That setting is fixed on the shared server (reclaimedflip.com). To change it, run your own Reclaimed Flip and set url=http://127.0.0.1:8765 in the mod config.");
+                res.add("Unknown command. Use /rm help for commands or /rm coach for your plan.");
                 return res;
         }
     }

@@ -1,6 +1,10 @@
 # Reclaimed Flip mod
 
-## v0.8.60 tester beta
+## v0.8.61 tester beta
+
+Open /rm coach → Edit goal → Plan goal for adaptive Bazaar minimums, batch sizing and stretch targets. Unknown commands now point to help. See PROFIT-COACH.md.
+
+## Earlier v0.8.60 beta
 
 [Release notes and JAR verification](RELEASE-0.8.60.md) · [Privacy and network access](PRIVACY.md) · [Coach guide](PROFIT-COACH.md)
 

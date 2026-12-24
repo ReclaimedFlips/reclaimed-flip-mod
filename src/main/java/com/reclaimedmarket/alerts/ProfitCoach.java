@@ -9,12 +9,35 @@ import static com.reclaimedmarket.alerts.AlertsCore.shortNum;
 /** Local daily goal and evidence-weighted planner. Only reads public quotes. */
 final class ProfitCoach {
     static final double FLOOR=250_000;
-    static double starter(double budget,double hours,int risk,double purse){
-        if(!(budget>=1&&budget<=1e12&&hours>=.25&&hours<=24))return 0;
-        double perTrade=Math.min(purse>0?purse:budget,budget*new double[]{.10,.20,.30}[risk]);
-        if(perTrade*new double[]{.2,.35,.5}[risk]<FLOOR)return 0;
-        double deployed=Math.min(perTrade*5,budget*new double[]{.70,.80,.90}[risk]);
-        return Math.max(FLOOR,Math.floor(deployed*.02*hours/10000)*10000);
+    static double tradeLimit(double budget,int risk,double purse){
+        return Math.min(purse>0?purse:budget,budget*new double[]{.10,.20,.30}[risk]);
+    }
+    static double minimum(double limit,double personal,boolean fixed){
+        return Math.max(personal,fixed?FLOOR:Math.min(FLOOR,Math.max(1,Math.floor(limit*.05))));
+    }
+    double limit(){return tradeLimit(goal.capital,goal.risk,core.purse);}
+    double bzFloor(){return minimum(limit(),core.minProfit,goal.fixedFloor);}
+    record Scenario(double limit,double floor,double round,int trades,boolean live){
+        double target(double hours,int rounds){
+            if(round<=0||hours<.25||hours>24)return 0;
+            return Math.min(1e12,Math.max(floor,Math.floor(round*hours*rounds)));
+        }
+    }
+    Scenario scenario(double budget,int risk,int mask,boolean fixed,long now){
+        double limit=tradeLimit(budget,risk,core.purse);
+        double floor=minimum(limit,core.minProfit,fixed);
+        double sum=0;int count=0;
+        if(budget==goal.capital&&risk==goal.risk&&mask==goal.mask&&fixed==goal.fixedFloor){
+            for(var p:flips())if(p.method==1&&p.routeBit()!=BIN&&p.fits(this,now)){
+                sum+=p.gain;count++;
+            }
+        }
+        if(count>0)return new Scenario(limit,floor,sum,count,true);
+        int slots=new int[]{5,4,3}[risk];double usable=limit*slots;
+        // A transparent example for a new plan before live quotes are available.
+        double example=usable*.05;
+        if((mask&(OFFER|INSTANT))==0||limit*.05+1e-6<floor)example=0;
+        return new Scenario(limit,floor,example,slots,false);
     }
     static final int OFFER=2, INSTANT=32, BIN=64;
     static final String OFFER_NAME="Craft → Bazaar", INSTANT_NAME="Craft → Insta-Sell", BIN_NAME="Craft → AH BIN";
@@ -60,7 +83,7 @@ final class ProfitCoach {
         }
     }
     static final class Goal {
-        boolean enabled,learn=true,guided,customPlan;
+        boolean enabled,learn=true,guided,customPlan,fixedFloor;
         int risk=0,mask=OFFER,routeVersion;
         double target=200e6,capital=0,hours=6;
         long day,elapsed,cashSince,paceStart;
@@ -167,7 +190,7 @@ final class ProfitCoach {
             if(confidence<Math.max(c.core.minConf,new int[]{85,75,65}[risk])
                     ||gain/cost>new double[]{.2,.35,.5}[risk])return Block.RISK;
             boolean ah=method==2||method==4||route.equals(BIN_NAME);
-            if(gain<Math.max(FLOOR,ah?c.core.minAhProfit:c.core.minProfit))return ah?Block.AH:Block.BZ;
+            if(gain+1e-6<(ah?Math.max(FLOOR,c.core.minAhProfit):method==3?Math.max(FLOOR,c.core.minProfit):c.bzFloor()))return ah?Block.AH:Block.BZ;
             if(!c.core.localBlocks.isBlank())for(String b:c.core.localBlocks.split("\\|"))
                 if(AlertsCore.blockHits(b,ah?"auction":"bazaar",item,cost,id.toLowerCase(Locale.ROOT),AuctionBlockFields.Build.parse("")))return Block.BLOCKED;
             return null;
@@ -237,7 +260,7 @@ final class ProfitCoach {
                 case OPEN -> new Hint(n+" · already listed or in stock.","Review Orders or /rm portfolio.");
                 case SKIP -> new Hint(n+" · hidden for 15 minutes.","Skipped items return automatically.");
                 case RISK -> new Hint(n+" · outside your safety limits.","Wait for a more reliable price.");
-                case BZ -> new Hint("Best filtered: "+shortNum(topBz)+" / "+shortNum(Math.max(FLOOR,core.minProfit))+" minimum.","Review Min profit in /rm > Bazaar.");
+                case BZ -> new Hint("Best filtered: "+shortNum(topBz)+" / "+shortNum(bzFloor())+" minimum.","Review Min profit in /rm > Bazaar.");
                 case AH -> new Hint("Best filtered: "+shortNum(topAh)+" / "+shortNum(Math.max(FLOOR,core.minAhProfit))+" minimum.","Review Min profit in /rm > Auctions.");
                 case BLOCKED -> new Hint(n+" · on your block list.","Review your blocked items in /rm.");
                 default -> null;
@@ -348,7 +371,7 @@ final class ProfitCoach {
         if(goal.cashSince==0)resetPace();
         guide.batches.clear();goal.cashSince=System.currentTimeMillis();
         goal.capital=amount;goal.cashBase=book.earned;
-        syncHistory();check=0;next=null;hint=null;notice="";save();
+        syncHistory();refresh=0;check=0;next=null;hint=null;notice="";save();
     }
     void stop(){guide.batches.clear();goal.enabled=false;next=null;hint=null;pool=List.of();lastTick=0;save();}
     double remaining(){return Math.max(0,goal.target-book.earned);}
@@ -359,7 +382,7 @@ final class ProfitCoach {
     double reserve(){return goal.capital*new double[]{.30,.20,.10}[goal.risk];}
     double held(){return goal.held.values().stream().mapToDouble(x->x).sum();}
     double available(){return goal.cashSince==0?0:Math.max(0,goal.capital+Math.min(0,book.earned-goal.cashBase)-reserve()-book.invested-held());}
-    double cap(){return Math.min(available(),Math.min(core.purse>0?core.purse:goal.capital,goal.capital*new double[]{.10,.20,.30}[goal.risk]));}
+    double cap(){return Math.min(available(),limit());}
     boolean readyPace(){return goal.elapsed-goal.paceStart>=300000;}
     double pace(){return readyPace()?(book.earned-goal.paceBase)*HOUR/(goal.elapsed-goal.paceStart):0;}
     String timeLeft(long now){
@@ -446,8 +469,9 @@ final class ProfitCoach {
         if(!busy&&now>=Math.max(refresh,retryAt)){
             refresh=now+90000;busy=true;
             int mask=goal.mask;
+            double batchLimit=limit(),floor=bzFloor();
             Thread worker=new Thread(()->{
-                try{batch=CoachMarkets.load(core,mask);}
+                try{batch=CoachMarkets.load(core,mask,batchLimit,floor);}
                 catch(Exception e){batch=new Batch(List.of(),1,90000);}
                 finally{busy=false;}
             },"rf-coach-quotes");

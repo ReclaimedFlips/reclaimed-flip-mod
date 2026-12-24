@@ -13,10 +13,11 @@ final class CoachScreen extends Screen {
     static final int GOLD=0xffffcf68,WHITE=0xfff1f8f8,MUTED=0xffa8c3c3,MINT=0xff64efd5;
     final ProfitCoach c;
     int x,y,w,mode,risk,mask,page;
-    boolean learn,custom;
+    boolean learn,custom,fixedFloor;
+    Scenario plan;
     int previousMask=OFFER,previousRisk;
     void loadMode(){
-        mask=c.goal.mask;risk=c.goal.risk;learn=c.goal.learn;
+        mask=c.goal.mask;risk=c.goal.risk;learn=c.goal.learn;fixedFloor=c.goal.fixedFloor;
         custom=c.goal.customPlan||mask!=OFFER||risk!=0;
         previousMask=mask;previousRisk=risk;
     }
@@ -32,10 +33,14 @@ final class CoachScreen extends Screen {
     String target,hours,capital,error="";
     Pick shown;
     String cash="";
-    double suggestion(){
-        try{return starter(coins(capital),Double.parseDouble(hours),risk,c.core.purse);}
-        catch(IllegalArgumentException ignored){return 0;}
+    Scenario estimate(){
+        try{
+            double b=coins(capital),h=Double.parseDouble(hours);
+            if(b>=1&&b<=1e12&&h>=.25&&h<=24)return c.scenario(b,risk,mask,fixedFloor,System.currentTimeMillis());
+        }catch(IllegalArgumentException ignored){}
+        return null;
     }
+    void applyGoal(double value){target=amountText(value);error="";view(0);}
     List<Pick> displayed=List.of();
     List<Access> access=List.of();
     List<Pick> accessPool;
@@ -147,10 +152,10 @@ final class CoachScreen extends Screen {
         if(mode==0){
             field(8,third-13,target,s->target=s);field(third+3,third-10,capital,s->capital=s);field(2*third,third-8,hours,s->hours=s);
             btn(custom?"Mode: Custom >":"Mode: Beginner >",w-113,70,107,()->view(12));
-            btn("Use goal",w-84,169,78,()->{
-                double goal=suggestion();
-                if(goal>0){target=amountText(goal);error="";rebuildWidgets();}
-                else error="Check budget, hours and trade cap.";
+            btn("Plan goal",w-84,169,78,()->{
+                plan=estimate();
+                if(plan==null)error="Check budget and hours.";
+                else {error="";view(13);}
             });
             String[] labels={"Sell offer","Insta-Sell","AH BIN","Bazaar","Auction","Forge","Kat"};
             int[] bits={OFFER,INSTANT,BIN,1,4,8,16};
@@ -170,7 +175,7 @@ final class CoachScreen extends Screen {
                 try{time=Double.parseDouble(hours);if(!(time>=.25&&time<=24))throw new IllegalArgumentException();}
                 catch(IllegalArgumentException ex){error="Enter 0.25 to 24 hours. 0.5 is 30 minutes.";return;}
                 if(mask==0){error="Select a method or choose Beginner.";return;}
-                c.goal.customPlan=custom;c.start(amount,free,time,risk,mask,learn);if(c.confirmed.isEmpty())unlocks();else view(1);
+                c.goal.fixedFloor=fixedFloor;c.goal.customPlan=custom;c.start(amount,free,time,risk,mask,learn);if(c.confirmed.isEmpty())unlocks();else view(1);
             });
             btn(c.goal.enabled?"Cancel":"How it learns",w/2+3,198,w/2-9,()->{
                 if(c.goal.enabled){
@@ -199,12 +204,26 @@ final class CoachScreen extends Screen {
             }
         }else{
             btn("Back",6,198,70,()->{
-                if(mode==12){view(0);return;}
+                if(mode==12||mode==13){view(0);return;}
                 if(mode==10||mode==11){unlocks();return;}
                 if(mode==9){mode=8;page=detailPage;rebuildWidgets();}
                 else if(mode==8&&!detail.isEmpty())unlocks();
                 else view(c.goal.enabled?1:0);
             });
+            if(mode==13){
+                double h=Double.parseDouble(hours);
+                btn(fixedFloor?"Min: 250K+":"Min: Auto",w-94,25,86,()->{
+                    fixedFloor=!fixedFloor;plan=estimate();rebuildWidgets();
+                });
+                if(plan.round()>0){
+                    int i=0;
+                    for(int n:new int[]{1,2,4}){
+                        double value=plan.target(h,n);
+                        btn(n+"/h  "+shortNum(value),8+i++*(w-14)/3,79,(w-20)/3,()->applyGoal(value));
+                    }
+                }
+                for(int m:new int[]{40,50})btn(m+"M  ("+shortNum(m*1e6/h)+"/h)",m==40?8:w/2+2,119,w/2-10,()->applyGoal(m*1e6));
+            }
             if(mode==12){
                 btn("Beginner",8,50,w-16,()->selectMode(false));
                 btn("Custom",8,112,w-16,()->selectMode(true));
@@ -319,9 +338,26 @@ final class CoachScreen extends Screen {
         g.fillGradient(0,0,width,height,0xcb041418,0xf010232c);
         g.fill(x,y,x+w,y+222,0xff0b1620);g.outline(x,y,w,222,0xff306063);
         g.fill(x,y,x+w,y+2,GOLD);
-        line(g,10,"PROFIT COACH   /   "+new String[]{"PLAN","TODAY","LOCAL RESULTS","TRADE PLAN","BUDGET","SET CASH","ORDERS","QUICK GUIDE",category(),"SET LEVEL","PROFILE","RESET","CHOOSE MODE"}[mode],GOLD);
+        line(g,10,"PROFIT COACH   /   "+new String[]{"PLAN","TODAY","LOCAL RESULTS","TRADE PLAN","BUDGET","SET CASH","ORDERS","QUICK GUIDE",category(),"SET LEVEL","PROFILE","RESET","CHOOSE MODE","GOAL PLANNER"}[mode],GOLD);
         long now=System.currentTimeMillis();
-        if(mode==12){
+        if(mode==13){
+            double h=Double.parseDouble(hours);
+            line(g,26,"Per flip   "+shortNum(plan.limit()),WHITE);
+            line(g,39,"Bazaar min   "+shortNum(plan.floor()),MINT);
+            if(plan.round()>0){
+                line(g,54,(plan.live()?"Quoted crafts: ":"Example: ")+plan.trades()+(plan.live()?" crafts":" flips at 5% net")+" = "+shortNum(plan.round()),GOLD);
+                line(g,67,"Pick completed rounds per hour ("+hours+"h)",WHITE);
+            }else{
+                line(g,56,(mask&(OFFER|INSTANT))==0?"Enable a Bazaar craft for examples.":"5% net per flip falls below your minimum.",GOLD);
+                line(g,71,fixedFloor?"Try Auto or check /rm profit.":"Check /rm profit and /rm purse.",WHITE);
+            }
+            line(g,107,"Stretch goals   /   required hourly profit",GOLD);
+            if(plan.round()>0){
+                line(g,145,String.format(Locale.ROOT,"40M needs %.1f rounds/h at this rate.",40e6/h/plan.round()),WHITE);
+                line(g,158,String.format(Locale.ROOT,"50M needs %.1f rounds/h at this rate.",50e6/h/plan.round()),WHITE);
+            }
+            line(g,181,"Estimates only. Prices and fills can change.",MUTED);
+        }else if(mode==12){
             line(g,30,"Selected mode: "+(custom?"Custom":"Beginner"),MINT);
             line(g,74,"Craft with Bazaar items and sell by offer.",WHITE);
             line(g,87,"Careful risk · 30% reserve · 10% per flip",MUTED);
@@ -428,14 +464,10 @@ final class CoachScreen extends Screen {
             line(g,34,"Daily Profit Goal",WHITE);g.text(font,"Flipping Budget",x+w/3+4,y+34,WHITE);g.text(font,"Hours to Play",x+2*(w/3),y+34,WHITE);
             line(g,75,"Crafts · Sell via",MINT);
             line(g,111,"Other methods    "+new int[]{30,20,10}[risk]+"% reserve / "+new int[]{10,20,30}[risk]+"% per flip",MUTED);
-            double goal=suggestion();
-            String suggestion=goal>0?"Starter goal  "+amountText(goal):"Enter budget and hours";
-            if(goal==0)try{
-                double budget=coins(capital),h=Double.parseDouble(hours);
-                if(budget>=1&&budget<=1e12&&h>=.25&&h<=24)suggestion="Trade cap too low for 250K";
-            }catch(IllegalArgumentException ignored){}
-            line(g,168,suggestion,MINT);
-            line(g,182,font.plainSubstrByWidth(error.isEmpty()?"2%/h planning estimate · 250K min":error,w-98),error.isEmpty()?MUTED:0xffff9999);
+            Scenario sc=estimate();
+            line(g,168,sc==null?"Enter budget and hours":"Cap "+shortNum(sc.limit())+"  ·  BZ min "+shortNum(sc.floor()),MINT);
+            String hint=sc!=null&&sc.round()>0?(sc.live()?"Quoted":"Example")+"  "+shortNum(sc.target(Double.parseDouble(hours),2))+" at 2 rounds/h":"Review limits in Plan goal";
+            line(g,182,font.plainSubstrByWidth(error.isEmpty()?hint:error,w-98),error.isEmpty()?MUTED:0xffff9999);
         }else if(mode==1){
             int col=(w-16)/3;
             double progress=Math.clamp(c.book.earned/c.goal.target,0,1);
