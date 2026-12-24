@@ -1,4 +1,4 @@
-# Reclaimed Flip 0.8.43 | Privacy and file verification
+# Reclaimed Flip 0.8.60 | Privacy and file verification
 
 Open **/rm privacy** or **Tools → Privacy**. These switches control individual features. They do not disconnect market feeds or update checks. Turning a switch off stops future requests for that feature. An in-flight request may finish.
 
@@ -22,8 +22,20 @@ Hover an item in a Hypixel inventory or container with an empty cursor. Press **
 
 Compare the JAR's SHA-256 digest to a trusted release or GitHub Actions build for the same version. From PowerShell in the download folder run
 
-    Get-FileHash .\reclaimedmarketalerts-0.8.43.jar -Algorithm SHA256
+    Get-FileHash .\reclaimedmarketalerts-0.8.60.jar -Algorithm SHA256
 
 A match verifies identical bytes. A checksum alone cannot prove safety. Check the source for that release or build it yourself with JDK 25 and gradlew.bat build. In GitHub Actions the build workflow runs checks/verify.sh and saves SHA256SUMS.txt alongside the JAR. Use a trusted source for both. This preview has no independent security certification or Hypixel endorsement.
 
 For source review start in src/main/java/com/reclaimedmarket/alerts. HoverCheck and ItemHistory handle UUIDs. ItemTips and ListingHud construct price requests. AlertsCore, BzHud, ModUpdates and Link handle service requests, reports, updates and browser actions. SettingsScreen handles clipboard imports. Review the mixin package, Gradle files and dependencies as well.
+
+**Order reminders.** The enabled setting and five thresholds persist in config/rf-goal.json.orders.json. This file contains no order details. The separate local trade log still records tracked transactions.
+
+Collection levels and profile names are stored locally in config/rf-collections-<Minecraft UUID>.json per account. This feature does not upload them. Profile identification uses a recognized English game message or the name selected by the player. Reset in Unlocks clears levels for the active profile. To remove every saved name and level on an account, close Minecraft and remove that account's local collections JSON file.
+
+0.8.53 also saves recognized Taming levels and manually confirmed recipe IDs in the same local profile file. No skill menu data is uploaded by this feature.
+
+0.8.54 reads visible English Slayer menu item titles and descriptions locally. Recognized Slayer levels and recipe IDs are stored with the selected local profile. The scanner does not upload menu text.
+
+0.8.56 stores enabled market choices and Forge and Kat confirmations in the same local file. Unassigned unlocks are saved as dated drafts for that Minecraft account. Select a draft and use Reset to clear it.
+
+0.8.58 saves the sell guide toggle locally. The active match is in memory and uses existing local receipts, visible menu labels and the existing listing quote feature. The guide adds no network endpoint or clicks.

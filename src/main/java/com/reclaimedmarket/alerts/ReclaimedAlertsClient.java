@@ -101,6 +101,19 @@ public class ReclaimedAlertsClient implements ClientModInitializer {
             String c = command.trim();
             if (!c.equals("rm") && !c.startsWith("rm ")) return true;
             String args = c.substring(2).trim();
+            if(args.split(" +",2)[0].equalsIgnoreCase("orders")){
+                if(args.equalsIgnoreCase("orders")){
+                    var source=mc.getConnection();
+                    java.util.concurrent.CompletableFuture.delayedExecutor(120,java.util.concurrent.TimeUnit.MILLISECONDS).execute(()->mc.execute(()->{
+                        if(source==mc.getConnection()&&mc.gui.screen()==null){
+                            var page=new CoachScreen(hud.coach);
+                            page.mode=6;
+                            mc.gui.setScreen(page);
+                        }
+                    }));
+                }else hud.coach.orders.command(args,hud.tracker,out::say);
+                return false;
+            }
             if(args.equalsIgnoreCase("privacy")){
                 var source=mc.getConnection();
                 java.util.concurrent.CompletableFuture.delayedExecutor(120,java.util.concurrent.TimeUnit.MILLISECONDS).execute(()->mc.execute(()->{
@@ -108,7 +121,7 @@ public class ReclaimedAlertsClient implements ClientModInitializer {
                 }));
                 return false;
             }
-            if(args.equalsIgnoreCase("goal")||args.toLowerCase(java.util.Locale.ROOT).startsWith("goal ")){
+            if(args.equalsIgnoreCase("coach")||args.equalsIgnoreCase("goal")||args.toLowerCase(java.util.Locale.ROOT).startsWith("goal ")){
                 var source=mc.getConnection();
                 java.util.concurrent.CompletableFuture.delayedExecutor(120,java.util.concurrent.TimeUnit.MILLISECONDS).execute(()->mc.execute(()->{
                     if(source==mc.getConnection()&&mc.gui.screen()==null)mc.gui.setScreen(new CoachScreen(hud.coach));
@@ -150,7 +163,7 @@ public class ReclaimedAlertsClient implements ClientModInitializer {
             }
             boolean alertsMenu = args.equalsIgnoreCase("alerts");
             boolean blocksMenu = args.equalsIgnoreCase("blocks");
-            if (args.isEmpty() || args.equalsIgnoreCase("menu") || alertsMenu || blocksMenu) {
+            if (args.isEmpty() || args.equalsIgnoreCase("menu") || args.equalsIgnoreCase("bazaar") || alertsMenu || blocksMenu) {
                 // Open the settings menu a moment later, so the chat window does not close it again.
                 Thread m = new Thread(() -> {
                     try {
@@ -247,8 +260,15 @@ public class ReclaimedAlertsClient implements ClientModInitializer {
                 if (!overlay) {
                     listingHud.onChat(message.getString());
                     message.getString().lines().forEach(line -> {
+                        if(mc.player!=null&&ItemTips.onHypixel()){
+                            hud.coach.profiles.connect(mc.player.getUUID(),hud.coach);
+                            hud.coach.profiles.message(BzTracker.plain(line),hud.coach);
+                        }
                         if (CraftChatTracker.saleReceipt(line)) crafts.finish(mc);
                         hud.onChat(line);
+                        hud.coach.orders.chat(line,System.currentTimeMillis());
+                        if(mc.player!=null&&ItemTips.onHypixel()&&core.shared()&&hud.trackOn()&&hud.matchPurchases())
+                            hud.coach.guideChat(line,System.currentTimeMillis());
                     });
                 }
             };
@@ -264,8 +284,11 @@ public class ReclaimedAlertsClient implements ClientModInitializer {
                 .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
         ModUpdates updates = new ModUpdates(installedVersion);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if(client.getConnection()==null)hud.coach.profiles.connect(null,hud.coach);
+            else if(client.player!=null)hud.coach.profiles.connect(client.player.getUUID(),hud.coach);
             hud.coach.tracking=hud.trackOn()&&hud.matchPurchases();
             hud.coach.tick(client.player!=null&&ItemTips.onHypixel(),System.currentTimeMillis());
+            hud.coach.orders.tick(hud.coach.online&&hud.coach.tracking&&hud.coach.goal.enabled?client.getConnection():null,core,System.currentTimeMillis());
             crafts.tick(client);
             alertClicks.connectionChanged(client.getConnection());
             updates.tick(client, version -> showUpdate(client, installedVersion, version));

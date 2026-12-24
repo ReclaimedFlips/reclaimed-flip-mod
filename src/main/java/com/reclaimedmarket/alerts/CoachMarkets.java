@@ -27,6 +27,15 @@ final class CoachMarkets {
     }
     static String str(JsonObject o,String k){return o.get(k).getAsString().replaceAll("[\\p{Cntrl}§]","");}
     static String price(double x){return String.format(Locale.ROOT,"%,.1f",x);}
+    static SortedSet<Integer> sizes(int max,double gain){
+        var sizes=new TreeSet<Integer>();
+        for(int n:new int[]{1,2,4,8,16,32,64,128,256,384,512,640,768,1024,1536,2048,3072,4096})
+            if(n<=max)sizes.add(n);
+        if(max>0)sizes.add(max);
+        int floor=(int)Math.ceil(FLOOR/gain);
+        if(floor>0&&floor<=max)sizes.add(floor);
+        return sizes;
+    }
     static void parse(int feed,int mask,JsonObject data,long now,List<Pick> picks)throws Exception{
         if((mask&MASKS[feed])==0)return;
         Map<String,JsonObject> prices=new HashMap<>();
@@ -41,6 +50,7 @@ final class CoachMarkets {
                 if(score<65||score>100||num(r,"profit")<=0)continue;
                 if(feed==0&&(mask&1)==0)continue;
                 ArrayList<String> steps=new ArrayList<>();
+                var needs=new ArrayList<Access>();
                 int qty=1;
                 double cost,net;
                 String route;
@@ -53,20 +63,22 @@ final class CoachMarkets {
                     if(buy<=0||sell<=0||tax<0||Math.abs(sell-buy-tax-num(r,"profit"))>.1)continue;
                     if(feed==0){
                         if(num(r,"buy_orders")<3||num(r,"sell_orders")<3||r.get("reasons").toString().contains("jumpy"))continue;
-                        for(int n:new int[]{1,16,64,256}){
-                            if(n>Math.min(num(r,"flip_units"),vol/1680))break;
+                        // flip_units is the website's example size, not order book depth.
+                        for(int n:sizes((int)Math.min(4096,vol/1680),num(r,"profit"))){
+                            if(n*num(r,"profit")<FLOOR)continue;
                             picks.add(new Pick(0,id,name,"Bazaar",n,buy*n,num(r,"profit")*n,score,expiry,0,
-                                "Buy order "+price(buy)+" → sell offer "+price(sell)+" each",
+                                "Buy order "+price(buy)+" then check live sell offers",
                                 List.of("Place buy order for "+n+" at "+price(buy)+" each.",
-                                "After fill, list at "+price(sell)+" each.","Tax ~"+price(tax*n)+" · check both orders still fill.")));
+                                "After claiming, check Best Offer -0.1 and fees.","Tax ~"+price(tax*n)+" · check both orders still fill.")));
                         }
                         continue;
                     }
+                    if(num(r,"buy_week")<175000)continue;
                     method=1;route=feed==1?OFFER_NAME:INSTANT_NAME;
                     qty=(int)num(r,"out_count");
                     if(qty>vol/1680)continue;
                     cost=buy*qty;net=(sell-tax)*qty;
-                    steps.add((feed==1?"Create a sell offer for ":"Insta-sell ")+qty+" at "+price(sell)+" each.");
+                    steps.add(feed==1?"Create a sell offer for "+qty+". Check Best Offer -0.1 and fees.":"Insta-sell "+qty+" at "+price(sell)+" each.");
                 }else if(feed==3){
                     if(num(r,"sold_24h")<5||num(r,"lowest")<num(r,"typical"))continue;
                     method=1;route=BIN_NAME;qty=(int)num(r,"out_count");
@@ -84,10 +96,18 @@ final class CoachMarkets {
                 }else{
                     if(!r.get("complete").getAsBoolean()||num(r,"sold_7d")<14||num(r,"listings")<2
                         ||num(r,"sell_bin")<num(r,"sell")||str(r,"buy_uuid").length()<32)continue;
-                    method=4;route="Kat";cost=num(r,"total_cost");net=num(r,"sell")-num(r,"fees");
+                    var tiers=List.of("Common","Uncommon","Rare","Epic","Legendary","Mythic");
+                    String from=str(r,"from_tier"),to=str(r,"to_tier");
+                    int tier=tiers.indexOf(from);
+                    if(tier<0||tier+1>=tiers.size()||!tiers.get(tier+1).equals(to))continue;
+                    method=4;route="Kat · "+from+" to "+to;cost=num(r,"total_cost");net=num(r,"sell")-num(r,"fees");
                     if(Math.abs(cost-num(r,"buy")-num(r,"upgrade")-num(r,"mats_cost"))>.1)continue;
                     duration=(long)num(r,"secs")*1000;
-                    steps.add(str(r,"from_tier")+" → "+str(r,"to_tier")+" · "+duration/60000+" min");
+                    boolean rabbit=id.startsWith("PET;RABBIT;")&&from.equals("Legendary")&&to.equals("Mythic");
+                    needs.add(new Access("kat/"+id+"/"+from+"/"+to,name,from+" to "+to+(rabbit?" · Taming 25+":" · Check Kat")));
+                    if(rabbit)steps.add("Requires Taming level 25.");
+                    steps.add("Buy "+from+" "+name+" · upgrade to "+to);
+                    steps.add("Kat time: "+duration/60000+" min. Track Kat reserves this slot locally.");
                     steps.add("Pet "+price(num(r,"buy"))+" + Kat "+price(num(r,"upgrade")));
                     for(var part:r.getAsJsonArray("materials")){
                         var m=part.getAsJsonObject();steps.add((int)num(m,"qty")+" × "+str(m,"name"));
@@ -96,50 +116,78 @@ final class CoachMarkets {
                 }
                 if(qty<=0||cost<=0||duration<0||Math.abs(net-cost-num(r,"profit")*qty)>.5)continue;
                 if(method==1){
-                    var plan=r.getAsJsonObject("plan");
-                    double sum=0;String sellLine=steps.removeFirst();
-                    if(num(r,"out_count")!=qty)continue;
-                    steps.add("1. Check the recipe unlock before buying.");
-                    boolean orders=false;
-                    for(var e:plan.getAsJsonArray("lines")){
-                        var p=e.getAsJsonObject();
-                        String source=str(p,"source");
-                        boolean order=source.equals("Bazaar buy order");
-                        if(!order&&!source.equals("Bazaar Insta-Buy"))throw new IllegalArgumentException();
-                        orders|=order;
-                        int units=(int)num(p,"qty");
-                        double unit=num(p,"price"),ts=num(p,"stamp");
-                        if(units<=0||units!=num(p,"qty")||unit<=0||ts>now+10000)throw new IllegalArgumentException();
-                        sum+=units*unit;
-                        expiry=Math.min(expiry,(long)ts+150000);
-                        steps.add((order?"Buy order: ":"Insta-Buy: ")+units+" x "+str(p,"name")+" at "+price(unit)+" each.");
+                    int max=1;
+                    if(feed==1||feed==2){
+                        double weekly=Math.min(num(r,"volume"),num(r,feed==1?"buy_week":"sell_week"));
+                        max=(int)Math.min(4096/qty,weekly/1680/qty);
+                        if(max<1)continue;
                     }
-                    if(sum<=0||Math.abs(sum-cost)>.5||expiry<=now)continue;
-                    steps.add("Budget "+price(cost)+" total."+(orders?" Wait for orders to fill.":""));
-                    var crafts=plan.getAsJsonArray("steps");
-                    if(crafts.isEmpty())continue;
-                    var result=crafts.get(crafts.size()-1).getAsJsonObject();
-                    if(!id.equals(str(result,"id"))||num(result,"output")!=qty)continue;
-                    steps.add("2. Craft in this order.");
-                    for(var e:crafts){
-                        var p=e.getAsJsonObject();
-                        int output=(int)num(p,"output");
-                        if(output<=0||output!=num(p,"output"))throw new IllegalArgumentException();
-                        steps.add(output+" x "+str(p,"name"));
+                    var baseSteps=steps;
+                    double baseCost=cost,baseNet=net;
+                    int baseQty=qty;
+                    for(int repeats:sizes(max,baseNet-baseCost)){
+                        if(repeats>1&&(baseNet-baseCost)*repeats<FLOOR)continue;
+                        steps=new ArrayList<>(baseSteps);
+                        qty=baseQty*repeats;cost=baseCost*repeats;net=baseNet*repeats;
+                        var plan=r.getAsJsonObject("plan");
+                        double sum=0;String sellLine=steps.removeFirst();
+                        if(feed==1)sellLine="Create a sell offer for "+qty+". Check Best Offer -0.1 and fees.";
+                        if(feed==2)sellLine="Check Insta-Sell payout for "+qty+" before selling.";
+                        if(num(r,"out_count")!=baseQty)continue;
+                        steps.add("1. Check the recipe unlock before buying.");
+                        boolean orders=false;
+                        for(var e:plan.getAsJsonArray("lines")){
+                            var p=e.getAsJsonObject();
+                            String source=str(p,"source");
+                            boolean order=source.equals("Bazaar buy order");
+                            if(!order&&!source.equals("Bazaar Insta-Buy"))throw new IllegalArgumentException();
+                            orders|=order;
+                            int units=(int)num(p,"qty");
+                            double unit=num(p,"price"),ts=num(p,"stamp");
+                            if(units<=0||units!=num(p,"qty")||unit<=0||ts>now+10000)throw new IllegalArgumentException();
+                            units=Math.multiplyExact(units,repeats);
+                            if(units>71680)throw new IllegalArgumentException();
+                            sum+=units*unit;
+                            expiry=Math.min(expiry,(long)ts+150000);
+                            steps.add((order?"Buy order: ":"Insta-Buy: ")+units+" x "+str(p,"name")+" at "+price(unit)+" each.");
+                        }
+                        if(sum<=0||Math.abs(sum-cost)>.5*repeats||expiry<=now)continue;
+                        steps.add("Budget "+price(cost)+" total."+(orders?" Wait for orders to fill.":""));
+                        var crafts=plan.getAsJsonArray("steps");
+                        if(crafts.isEmpty())continue;
+                        var result=crafts.get(crafts.size()-1).getAsJsonObject();
+                        if(!id.equals(str(result,"id"))||num(result,"output")!=baseQty)continue;
+                        steps.add("2. Craft in this order.");
+                        for(var e:crafts){
+                            var p=e.getAsJsonObject();
+                            int output=(int)num(p,"output");
+                            if(output<=0||output!=num(p,"output"))throw new IllegalArgumentException();
+                            String recipe=str(p,"id"),display=str(p,"name");
+                            if(recipe.isBlank()||display.isBlank())throw new IllegalArgumentException();
+                            if(repeats==1)needs.add(CollectionBook.need(recipe,display));
+                            output=Math.multiplyExact(output,repeats);
+                            steps.add(output+" x "+display);
+                        }
+                        if(needs.stream().allMatch(a->a==CollectionBook.FREE))steps.set(0,"1. No recipe unlock required.");
+                        else if(needs.stream().anyMatch(a->a.key().startsWith("craft/")))steps.set(0,"1. You confirmed a recipe. Check it before buying.");
+                        else steps.set(0,"1. Recipe access checked. Verify prices.");
+                        if(feed==3)steps.add("Compare plain BINs first. Lowest "+price(num(r,"lowest"))+".");
+                        steps.add("3. "+sellLine);
+                        double gross=num(r,feed==3?"typical":"sell")*qty;
+                        steps.add("Gross "+price(gross)+" - "+(feed==3?"AH fees ":"tax ")+price(gross-net)+
+                            " - cost "+price(cost)+" = est. "+price(net-cost)+".");
+                        if(feed==1){
+                            double breakEven=Math.ceil(cost*gross/net/qty*10)/10;
+                            steps.add("Break-even at quoted tax: "+price(breakEven)+" each. Recheck before crafting.");
+                            steps.add("Sell offers can take time. Insta-Sell pays a different price.");
+                        }else if(feed==2)steps.add("Check the full stack payout. Large orders can move the price.");
+                        else steps.add("Check upgrades and fees. A cheaper listing can undercut you.");
+                        if(feed<=2)steps.add("7-day average: "+(long)(num(r,"buy_week")/7)+" bought per day. Verify depth.");
+                        picks.add(new Pick(method,id,name,route,qty,cost,net-cost,score,expiry,duration,steps.getFirst(),steps,List.copyOf(needs)));
                     }
-                    if(feed==3)steps.add("Compare plain BINs first. Lowest "+price(num(r,"lowest"))+".");
-                    steps.add("3. "+sellLine);
-                    double gross=num(r,feed==3?"typical":"sell")*qty;
-                    steps.add("Gross "+price(gross)+" - "+(feed==3?"AH fees ":"tax ")+price(gross-net)+
-                        " - cost "+price(cost)+" = est. "+price(net-cost)+".");
-                    if(feed==1){
-                        double breakEven=Math.ceil(cost*gross/net/qty*10)/10;
-                        steps.add("Break-even at quoted tax: "+price(breakEven)+" each. Recheck before crafting.");
-                        steps.add("Sell offers can take time. Insta-Sell pays a different price.");
-                    }else if(feed==2)steps.add("Check the full stack payout. Large orders can move the price.");
-                    else steps.add("Check upgrades and fees. A cheaper listing can undercut you.");
+                    continue;
                 }
-                picks.add(new Pick(method,id,name,route,qty,cost,net-cost,score,expiry,duration,steps.getFirst(),steps));
+                picks.add(new Pick(method,id,name,route,qty,cost,net-cost,score,expiry,duration,steps.getFirst(),steps,List.copyOf(needs)));
             }catch(RuntimeException incomplete){ /* Incomplete quotes are ineligible. */ }
         }
         if(feed==0&&(mask&8)!=0)forge(prices,picks,num(data,"tax_pct")/100);
@@ -166,7 +214,16 @@ final class CoachMarkets {
                 double profit=sell*count*(1-tax)-cost;
                 if(cost<=0||profit<=0||ms<=0||count>num(sale,"volume")/1680)continue;
                 steps.add("Forge then insta-sell ~"+price(sell)+" each. Recheck prices.");
-                picks.add(new Pick(3,id,str(f,"name"),"Forge",count,cost,profit,(int)num(sale,"confidence"),stamp+120000,ms,steps.getFirst(),steps));
+                int hotm=(int)num(f,"hotm");
+                var forgeAccess=new Access("forge/"+id+"/"+hotm,str(f,"name"),"Forge · HOTM "+hotm+" + recipe");
+                var requirements=List.of(forgeAccess);
+                if(id.startsWith("PERFECT_")&&id.endsWith("_GEM")){
+                    if(!CollectionBook.recipes.containsKey(id))continue;
+                    requirements=List.of(CollectionBook.need(id,str(f,"name")),
+                        new Access("forge/perfect/"+hotm,"Perfect gems · Forge","I have HOTM "+hotm+" and Forge access"));
+                }
+                picks.add(new Pick(3,id,str(f,"name"),"Forge",count,cost,profit,(int)num(sale,"confidence"),stamp+120000,ms,steps.getFirst(),steps,
+                    requirements));
             }
         }
     }

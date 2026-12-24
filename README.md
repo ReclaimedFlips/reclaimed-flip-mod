@@ -1,5 +1,29 @@
 # Reclaimed Flip mod
-New plans in 0.8.43 start with Bazaar ingredients → craft → Bazaar sell offer. Existing plans can switch with /rm goal → Edit goal → Beginner → Save plan.
+
+## v0.8.60 tester beta
+
+[Release notes and JAR verification](RELEASE-0.8.60.md) · [Privacy and network access](PRIVACY.md) · [Coach guide](PROFIT-COACH.md)
+
+Open `/rm coach` → Edit goal → Mode to switch between Beginner and Custom. See the release notes for changes since v0.8.43, known limitations and testing priorities.
+
+### Build and verify
+
+Use JDK 25. Run `./gradlew build` on Linux or `.\gradlew.bat build` in Windows PowerShell. Run `bash checks/verify.sh` on Linux with the JDK on PATH to run the offline suites and write the JAR checksum. The build workflow runs these steps on GitHub Actions. Compare the JAR in build/libs with the release digest.
+
+## Earlier changes
+
+0.8.54 beta reads visible Maddox Boss Leveling Rewards and recognizes supported claimed recipe lines. See PROFIT-COACH.md.
+0.8.53 beta adds saved recipe confirmations, Slayer recipes, Skills menu Taming detection and a single Unlocks overview. Use /rm coach, /rm bazaar or /rm alerts.
+0.8.52 beta saves collection levels per Minecraft account and named SkyBlock profile. Mining now covers Flawed through Perfect gemstones.
+0.8.51 beta skips manual confirmation for 17 standard Minecraft recipe outputs. Collection requirements still take priority.
+0.8.50 beta clarifies optional recipe confirmations. Unconfirmed recipes stay hidden from Coach.
+0.8.49 beta displays local collection scan feedback while a recognized category menu is open.
+0.8.48 beta reads visible collection tiers for the Coach. See [collection setup](PROFIT-COACH.md#collections).
+0.8.47 beta adds manual Coach unlock checks. Open /rm goal > Unlocks each session before expecting recommendations.
+0.8.46 beta shows Kat rarities and adds one locally tracked Kat slot.
+0.8.45 beta simplifies the first plan, explains missing suggestions and saves reminder preferences locally. See the [quick guide](PROFIT-COACH.md).
+0.8.44 beta adds personal Bazaar order reminders. See [setup](PROFIT-COACH.md).
+New plans in 0.8.43 start with Bazaar ingredients → craft → Bazaar sell offer. Existing plans can switch with /rm goal → Edit goal → Mode → Beginner → Save plan.
  
 [Privacy, UUID shortcuts and download verification](PRIVACY.md)
 

@@ -19,7 +19,7 @@ public class RouteChecks {
     for(int feed=1;feed<=3;feed++){
       int bit=new int[]{0,OFFER,INSTANT,BIN}[feed];
       String source="""
-        {"entries":[{"id":"TEST","name":"Test","confidence":95,"updated_at":100000,"out_count":1,"volume":50000,"buy_week":50000,"sell_week":50000,"buy":1000,"sell":1100,"typical":1100,"lowest":1200,"sold_24h":10,"tax_each":15,"fees":15,"profit":85,"plan":{"lines":[{"qty":2,"name":"Item","source":"Bazaar buy order","price":500,"stamp":100000}],"steps":[{"id":"TEST","name":"Test","output":1}]}}]}
+        {"entries":[{"id":"TEST","name":"Test","confidence":95,"updated_at":100000,"out_count":1,"volume":50000,"buy_week":175000,"sell_week":50000,"buy":1000,"sell":1100,"typical":1100,"lowest":1200,"sold_24h":10,"tax_each":15,"fees":15,"profit":85,"plan":{"lines":[{"qty":2,"name":"Item","source":"Bazaar buy order","price":500,"stamp":100000}],"steps":[{"id":"TEST","name":"Test","output":1}]}}]}
         """;
       for(int test=0;test<5;test++){
         var picks=new ArrayList<Pick>();
@@ -35,6 +35,9 @@ public class RouteChecks {
           var data=JsonParser.parseString(Files.readString(Path.of(args[feed-1]))).getAsJsonObject();
           var picks=new ArrayList<Pick>();
           long now=data.getAsJsonArray("entries").get(0).getAsJsonObject().get("updated_at").getAsLong();
+          for(var row:data.getAsJsonArray("entries"))
+              for(var input:row.getAsJsonObject().getAsJsonObject("plan").getAsJsonArray("lines"))
+                  now=Math.max(now,input.getAsJsonObject().get("stamp").getAsLong());
           CoachMarkets.parse(feed,bit,data,now,picks);
           System.out.println(feed+" "+picks.size()+" eligible quotes before personal filters");
           assert !picks.isEmpty()&&picks.stream().allMatch(p->p.routeBit()==bit);

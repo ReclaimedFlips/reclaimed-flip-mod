@@ -8,6 +8,14 @@ import static com.reclaimedmarket.alerts.AlertsCore.shortNum;
 
 /** Local daily goal and evidence-weighted planner. Only reads public quotes. */
 final class ProfitCoach {
+    static final double FLOOR=250_000;
+    static double starter(double budget,double hours,int risk,double purse){
+        if(!(budget>=1&&budget<=1e12&&hours>=.25&&hours<=24))return 0;
+        double perTrade=Math.min(purse>0?purse:budget,budget*new double[]{.10,.20,.30}[risk]);
+        if(perTrade*new double[]{.2,.35,.5}[risk]<FLOOR)return 0;
+        double deployed=Math.min(perTrade*5,budget*new double[]{.70,.80,.90}[risk]);
+        return Math.max(FLOOR,Math.floor(deployed*.02*hours/10000)*10000);
+    }
     static final int OFFER=2, INSTANT=32, BIN=64;
     static final String OFFER_NAME="Craft → Bazaar", INSTANT_NAME="Craft → Insta-Sell", BIN_NAME="Craft → AH BIN";
     static final String[] METHODS={"Bazaar","Craft","Auction","Forge","Kat"};
@@ -52,15 +60,83 @@ final class ProfitCoach {
         }
     }
     static final class Goal {
-        boolean enabled,learn=true;
+        boolean enabled,learn=true,guided,customPlan;
         int risk=0,mask=OFFER,routeVersion;
         double target=200e6,capital=0,hours=6;
         long day,elapsed,cashSince,paceStart;
         double paceBase,cashBase;
         Map<String,Double> held=new HashMap<>();
+        String katKey,katLabel;
+    }
+    record Access(String key,String label,String note){}
+    static final Access BAZAAR=new Access("bz","Bazaar","I can trade on the Bazaar");
+    static final Access AUCTION=new Access("ah","Auction House","I can buy and list items");
+    final Set<String> confirmed=new HashSet<>();
+    final Map<String,Integer> slayerLevels=new TreeMap<>();
+    void recordSlayer(Maddox.Progress progress,Set<String> rewards){
+        boolean changed=false;
+        if(progress!=null)changed=!Objects.equals(slayerLevels.put(progress.boss(),progress.level()),progress.level());
+        for(String key:rewards)if(SkillAccess.slayer(key)&&confirmed.add(key))changed=true;
+        if(changed){check=0;next=null;hint=null;profiles.store(this);}
+    }
+    int taming=-1;
+    void taming(int n){
+        if(n<0||n>60||taming==n)return;
+        taming=n;check=0;next=null;hint=null;profiles.store(this);
+    }
+    final CollectionProfiles profiles;
+    final Map<String,Integer> levels=new HashMap<>();
+    void setLevel(String name,int level){setLevels(Map.of(name,level));}
+    void setLevels(Map<String,Integer> scanned){
+        boolean changed=false;
+        for(var e:scanned.entrySet()){
+            var g=CollectionBook.groups.get(e.getKey());
+            int n=e.getValue();
+            if(g==null||n<0||n>g.max())continue;
+            if(!Objects.equals(levels.put(e.getKey(),n),n))changed=true;
+        }
+        if(!changed)return;
+        profiles.store(this);
+        next=null;hint=null;check=0;lastKey="";
+    }
+    void clearAccess(){
+        listed.clear();
+        guide.batches.clear();
+        levels.clear();slayerLevels.clear();taming=-1;
+        confirmed.clear();next=null;hint=null;check=0;lastKey="";
+    }
+    void toggle(Access a){
+        if(!confirmed.remove(a.key))confirmed.add(a.key);
+        profiles.store(this);
+        next=null;hint=null;check=0;lastKey="";
+    }
+    List<Access> accessList(long now){
+        var items=new LinkedHashMap<String,Access>();
+        if((goal.mask&~4)!=0)items.put(BAZAAR.key,BAZAAR);
+        if((goal.mask&(4|16|BIN))!=0)items.put(AUCTION.key,AUCTION);
+        if((goal.mask&(OFFER|BIN|INSTANT|8))!=0)items.put("levels",CollectionBook.LEVELS);
+        pool.stream().filter(p->p.baseBlock(this,now)==null)
+            .sorted(Comparator.comparingDouble(this::rank).reversed())
+            .forEach(p->{for(var a:p.requirements){
+                if(a==CollectionBook.FREE||a.key.startsWith("tier/"))continue;
+                if(a.key.startsWith("craft/"))items.put("other",CollectionBook.OTHER);
+                else items.putIfAbsent(a.key,a);
+            }});
+        return List.copyOf(items.values());
     }
     record Pick(int method,String id,String name,String route,int count,double cost,double gain,
-                int confidence,long expiry,long duration,String action,List<String> steps){
+                int confidence,long expiry,long duration,String action,List<String> steps,List<Access> requirements){
+        Pick(int method,String id,String name,String route,int count,double cost,double gain,
+             int confidence,long expiry,long duration,String action,List<String> steps){
+            this(method,id,name,route,count,cost,gain,confidence,expiry,duration,action,steps,List.of());
+        }
+        boolean allowed(ProfitCoach c){
+            if(method!=2&&!c.confirmed.contains(BAZAAR.key))return false;
+            if((method==2||kat()||routeBit()==BIN)&&!c.confirmed.contains(AUCTION.key))return false;
+            if((method==1||method==3||kat())&&requirements.isEmpty())return false;
+            for(var a:requirements)if(!CollectionBook.available(a,c))return false;
+            return true;
+        }
         int routeBit(){
             if(method!=1)return 1<<method;
             return switch(route){
@@ -70,29 +146,152 @@ final class ProfitCoach {
                 default -> 0;
             };
         }
-        String key(){return routeBit()+":"+ItemNames.key(name);}
-        boolean fits(ProfitCoach c,long now){
-            if((c.goal.mask&routeBit())==0||expiry<=now||duration>=c.left(now)||cost>c.cap()
-                ||c.goal.held.containsKey(ItemNames.key(name))||c.book.open.contains(ItemNames.key(name))
-                ||c.skipped.getOrDefault(key(),0L)>now)return false;
+        boolean kat(){return method==4;}
+        String key(){return routeBit()+":"+ItemNames.key(name)+(kat()?":"+route:"");}
+        boolean fits(ProfitCoach c,long now){return blocker(c,now)==null;}
+        Block blocker(ProfitCoach c,long now){
+            Block b=baseBlock(c,now);
+            return b==null&&!allowed(c)?Block.LOCKED:b;
+        }
+        Block baseBlock(ProfitCoach c,long now){
+            if((c.goal.mask&routeBit())==0||expiry<=now)return Block.OLD;
+            if(kat()&&c.katActive())return Block.KAT;
+            if(duration>=c.left(now))return Block.TIME;
+            if(cost>c.cap())return Block.COST;
+            String item=ItemNames.key(name);
+            if(c.listed.containsKey(item))return Block.OPEN;
+            if(c.goal.held.containsKey(item))return Block.HELD;
+            if(c.book.open.contains(item))return Block.OPEN;
+            if(c.skipped.getOrDefault(key(),0L)>now)return Block.SKIP;
             int risk=c.goal.risk;
             if(confidence<Math.max(c.core.minConf,new int[]{85,75,65}[risk])
-                    ||gain/cost>new double[]{.2,.35,.5}[risk])return false;
+                    ||gain/cost>new double[]{.2,.35,.5}[risk])return Block.RISK;
             boolean ah=method==2||method==4||route.equals(BIN_NAME);
-            if(gain<(ah?c.core.minAhProfit:c.core.minProfit))return false;
-            if(c.core.localBlocks.isBlank())return true;
-            for(String b:c.core.localBlocks.split("\\|"))
-                if(AlertsCore.blockHits(b,ah?"auction":"bazaar",ItemNames.key(name),cost,id.toLowerCase(Locale.ROOT),AuctionBlockFields.Build.parse("")))return false;
-            return true;
+            if(gain<Math.max(FLOOR,ah?c.core.minAhProfit:c.core.minProfit))return ah?Block.AH:Block.BZ;
+            if(!c.core.localBlocks.isBlank())for(String b:c.core.localBlocks.split("\\|"))
+                if(AlertsCore.blockHits(b,ah?"auction":"bazaar",item,cost,id.toLowerCase(Locale.ROOT),AuctionBlockFields.Build.parse("")))return Block.BLOCKED;
+            return null;
         }
     }
+    enum Block { OLD,LOCKED,KAT,TIME,COST,HELD,OPEN,SKIP,RISK,BZ,AH,BLOCKED }
+    record Hint(String title,String action){}
+    Hint hint;
+    Pick choose(long now){
+        var counts=new EnumMap<Block,Integer>(Block.class);
+        record Ranked(Pick pick,double score){}
+        var eligible=new ArrayList<Ranked>();
+        double topBz=0,topAh=0;
+        double cheapest=Double.POSITIVE_INFINITY;
+        for(Pick p:pool){
+            Block b=p.blocker(this,now);
+            if(b==null){
+                if(p.cost>0&&p.gain>0&&Double.isFinite(p.cost)&&Double.isFinite(p.gain))
+                    eligible.add(new Ranked(p,rank(p)));
+            }else if(b!=Block.OLD){
+                counts.merge(b,1,Integer::sum);
+                if(b==Block.BZ)topBz=Math.max(topBz,p.gain);
+                if(b==Block.AH)topAh=Math.max(topAh,p.gain);
+                if(b==Block.COST)cheapest=Math.min(cheapest,p.cost);
+            }
+        }
+        eligible.sort(Comparator.comparingInt((Ranked r)->r.pick.method==1&&r.pick.routeBit()!=BIN?0:1)
+            .thenComparing(Comparator.comparingDouble(Ranked::score).reversed()));
+        var plan=new ArrayList<Pick>();
+        var names=new HashSet<String>();
+        var ids=new HashSet<String>();
+        double budget=available();
+        boolean kat=false;
+        for(var row:eligible){
+            Pick p=row.pick();
+            String name=ItemNames.key(p.name);
+            if(p.cost>budget||names.contains(name)||ids.contains(p.id)||kat&&p.kat())continue;
+            names.add(name);ids.add(p.id);
+            plan.add(p);budget-=p.cost;kat|=p.kat();
+            if(plan.size()==5)break;
+        }
+        ideas=List.copyOf(plan);
+        Pick best=plan.isEmpty()?null:plan.getFirst();
+        hint=null;
+        if(best==null&&counts.containsKey(Block.LOCKED)){
+            hint=new Hint("Check your unlocks first.","Open Unlocks to review access.");
+            for(Pick p:pool)if(p.blocker(this,now)==Block.LOCKED){
+                if(p.method!=2&&!confirmed.contains("bz"))hint=new Hint("Bazaar access needed.","Unlocks > Bazaar");
+                else if((p.method==2||p.kat()||p.routeBit()==BIN)&&!confirmed.contains("ah"))hint=new Hint("Auction House access needed.","Unlocks > Auction House");
+                else for(var a:p.requirements)if(!CollectionBook.available(a,this)){
+                    if(a.key.startsWith("tier/"))hint=new Hint("Collection needed: "+a.note,"Open "+CollectionBook.groups.get(a.label).category()+" Collection in SkyBlock.");
+                    else if(SkillAccess.slayer(a.key))hint=new Hint("Slayer recipe not confirmed.","Unlocks > Slayer recipes");
+                    else if(a.key.startsWith("kat/"))hint=new Hint("Check Kat requirements.","Open Your Skills, then Unlocks > Kat.");
+                    else if(a.key.startsWith("craft/"))hint=new Hint("Some recipes have unknown requirements.","Unlocks > Manual checks (optional).");
+                    break;
+                }
+                break;
+            }
+        }else if(best==null&&!counts.isEmpty()){
+            Block main=Collections.max(counts.keySet(),Comparator.comparingInt(counts::get));
+            String n=counts.get(main)+" skipped";
+            hint=switch(main){
+                case KAT -> katHint();
+                case COST -> new Hint(n+" above "+shortNum(cap())+" per trade.","Lowest over limit: "+shortNum(cheapest)+". Check Budget.");
+                case TIME -> new Hint(n+" · too little time left.","Edit goal to change your play time.");
+                case HELD -> new Hint(n+" · coins already reserved.","Budget > Release after purchase or cancel.");
+                case OPEN -> new Hint(n+" · already listed or in stock.","Review Orders or /rm portfolio.");
+                case SKIP -> new Hint(n+" · hidden for 15 minutes.","Skipped items return automatically.");
+                case RISK -> new Hint(n+" · outside your safety limits.","Wait for a more reliable price.");
+                case BZ -> new Hint("Best filtered: "+shortNum(topBz)+" / "+shortNum(Math.max(FLOOR,core.minProfit))+" minimum.","Review Min profit in /rm > Bazaar.");
+                case AH -> new Hint("Best filtered: "+shortNum(topAh)+" / "+shortNum(Math.max(FLOOR,core.minAhProfit))+" minimum.","Review Min profit in /rm > Auctions.");
+                case BLOCKED -> new Hint(n+" · on your block list.","Review your blocked items in /rm.");
+                default -> null;
+            };
+        }
+        return best;
+    }
     final Path file;
+    final OrderWatch orders=new OrderWatch();
+    final SellGuide guide=new SellGuide();
+    void toggleGuide(){
+        goal.guided=!goal.guided;guide.batches.clear();save();
+    }
+    final Map<String,Long> listed=new HashMap<>();
+    void observeOffer(String line,long now){
+        if(!goal.enabled)return;
+        var m=OrderWatch.SET.matcher(line);
+        if(m.matches()&&m.group(1).equalsIgnoreCase("Sell Offer")){
+            String item=ItemNames.key(m.group(3));
+            long units;
+            try{units=Long.parseLong(m.group(2).replace(",",""));}catch(NumberFormatException ex){return;}
+            if(units<=0)return;
+            listed.merge(item,units,Long::sum);
+            if(next!=null)next=choose(now);
+            check=0;
+        }else{
+            var end=OrderWatch.END.matcher(line);
+            if(end.matches()&&end.group(1).equalsIgnoreCase("Sell Offer")){
+                listed.remove(ItemNames.key(end.group(3)));check=0;
+            }else if(line.startsWith("[Bazaar] Claimed ")){
+                var receipt=BzTracker.parse(line,now);
+                if(receipt!=null&&!receipt.buy)listed.computeIfPresent(ItemNames.key(receipt.item),
+                    (k,n)->n<=receipt.units?null:n-(long)receipt.units);
+            }
+        }
+    }
+    void guideChat(String line,long now){
+        observeOffer(BzTracker.plain(line),now);
+        if(!goal.guided||!goal.enabled||!tracking)return;
+        String message=guide.chat(line,this,now);
+        if(!message.isEmpty()&&out!=null&&out.ready())out.say("Coach · "+message);
+    }
     final BzTracker tracker;
     final AlertsCore core;
     final AlertsCore.Output out;
     final Goal goal;
     Book book;
     Pick next;
+    private List<Pick> ideas=List.of();
+    List<Pick> flips(){return next==null?List.of():ideas;}
+    boolean current(Pick p,long now){
+        return goal.enabled&&remaining()>0&&p!=null&&flips().stream().anyMatch(row->row==p)
+            &&p.cost<=available()&&p.fits(this,now);
+    }
     List<Pick> pool=List.of();
     final Map<String,Long> skipped=new HashMap<>();
     String status="Waiting for markets",notice="";
@@ -103,6 +302,8 @@ final class ProfitCoach {
     String lastKey="";
     record Batch(List<Pick> rows,int failures,long retry){}
     ProfitCoach(Path file,BzTracker tracker,AlertsCore core,AlertsCore.Output out){
+        orders.load(file.resolveSibling(file.getFileName()+".orders.json"));
+        profiles=new CollectionProfiles(file.toAbsolutePath().getParent());
         this.file=file;this.tracker=tracker;this.core=core;this.out=out;
         Goal g=null;
         try{g=new Gson().fromJson(Files.readString(file),Goal.class);}catch(Exception ignored){}
@@ -138,18 +339,18 @@ final class ProfitCoach {
         if(goal.cashSince==0||goal.capital!=cap)setCash(cap);
         if(!goal.enabled)resetPace();
         goal.target=target;goal.capital=cap;goal.hours=hours;goal.risk=risk;goal.mask=mask;goal.learn=learn;
-        goal.enabled=true;check=0;refresh=0;notice="";next=null;pool=List.of();save();
+        goal.enabled=true;check=0;refresh=0;notice="";next=null;hint=null;pool=List.of();save();
     }
     void resetPace(){goal.paceStart=goal.elapsed;goal.paceBase=book.earned;}
     void setCash(double amount){
         if(!valid(goal.target,amount,goal.hours,goal.risk,goal.mask))throw new IllegalArgumentException();
         syncHistory();
         if(goal.cashSince==0)resetPace();
-        goal.cashSince=System.currentTimeMillis();
+        guide.batches.clear();goal.cashSince=System.currentTimeMillis();
         goal.capital=amount;goal.cashBase=book.earned;
-        syncHistory();check=0;next=null;notice="";save();
+        syncHistory();check=0;next=null;hint=null;notice="";save();
     }
-    void stop(){goal.enabled=false;next=null;pool=List.of();lastTick=0;save();}
+    void stop(){guide.batches.clear();goal.enabled=false;next=null;hint=null;pool=List.of();lastTick=0;save();}
     double remaining(){return Math.max(0,goal.target-book.earned);}
     long left(long now){
         long tomorrow=book.tomorrow;
@@ -165,22 +366,21 @@ final class ProfitCoach {
         long m=(left(now)+59999)/60000;
         return (m>=60?m/60+"h ":"")+m%60+"m";
     }
-    String advice(long now){
-        if(!online)return "Join Hypixel to see live trades.";
-        if(!tracking)return "Enable Tracker and Selling > Purchases.";
-        if(remaining()==0)return "Daily goal reached!";
-        if(left(now)==0)return "Time is up. Edit hours to keep going.";
-        if(goal.cashSince==0)return "Set your available coins to start.";
-        if(available()<=0)return "Check your budget and reserved coins.";
-        if(busy)return "Checking prices...";
-        if(pool.isEmpty()&&status.contains("unavailable"))return "Market data unavailable. Retrying...";
-        if(goal.mask==OFFER){
-            if(!pool.isEmpty()&&pool.stream().allMatch(p->p.gain<core.minProfit))
-                return "No craft meets your "+shortNum(core.minProfit)+" profit filter.";
-            return "Waiting for a suitable Bazaar craft.";
-        }
-        return "No trade fits your filters yet.";
+    Hint guidance(long now){
+        if(!online)return new Hint("Join Hypixel to see trades.","Open /rm goal once you join SkyBlock.");
+        if(!tracking)return new Hint("Open /rm > Profit to start tracking.","Tracker: On   ·   Selling: Purchases");
+        if(remaining()==0)return new Hint("Daily goal reached!","Open Results to review your trades.");
+        if(left(now)==0)return new Hint("Your planned time is up.","Edit goal to change your hours.");
+        if(goal.cashSince==0)return new Hint("How many coins can you spend?","Set cash without pending orders.");
+        if(katActive()&&goal.mask==16)return katHint();
+        if(available()<=0)return new Hint("No spendable coins left.","Check Budget for purchases and holds.");
+        if(busy||batch!=null)return new Hint("Checking market prices...","Suggestions appear automatically.");
+        if(hint!=null)return hint;
+        long seconds=Math.max(0,(Math.max(refresh,retryAt)-now+999)/1000);
+        return new Hint(status.contains("unavailable")?"Some price data is unavailable.":"No fresh matches for this plan.",
+            seconds>0?"Checking again in "+seconds+"s. No action needed.":"Checking prices shortly.");
     }
+    String advice(long now){return guidance(now).title();}
     String required(long now){return left(now)==0?"—":shortNum(remaining()*HOUR/left(now))+"/h";}
     String state(long now){
         if(remaining()==0)return "Goal reached";
@@ -188,12 +388,31 @@ final class ProfitCoach {
         if(!readyPace())return "Measuring";
         return pace()>=remaining()*HOUR/left(now)?"On pace":"Behind pace";
     }
-    void skip(boolean hold){
-        if(next==null||next.expiry<=System.currentTimeMillis())return;
+    boolean katActive(){return goal.katKey!=null&&goal.held.containsKey(goal.katKey);}
+    Hint katHint(){return new Hint("Kat busy · "+goal.katLabel,"Finished or cancelled? Budget > End Kat.");}
+    void release(String key){
+        guide.batches.remove(key);goal.held.remove(key);
+        if(key.equals(goal.katKey)){goal.katKey=null;goal.katLabel=null;}
+        notice="";hint=null;lastKey="";check=0;save();
+    }
+    void skip(boolean hold){act(next,hold);}
+    void act(Pick pick,boolean hold){
+        long now=System.currentTimeMillis();
+        if(!current(pick,now)){notice="Plan changed. Review the latest flips.";return;}
+        notice="";
         if(hold&&goal.held.size()>=6){notice="Release a reservation first.";return;}
-        if(hold){goal.held.put(ItemNames.key(next.name),next.cost);save();}
-        else skipped.put(next.key(),System.currentTimeMillis()+900000);
-        next=null;check=0;lastMessage=0;
+        if(hold){
+            String key=ItemNames.key(pick.name);
+            if(pick.kat()){
+                if(katActive()||goal.held.containsKey(key))return;
+                goal.katKey=key;
+                goal.katLabel=pick.name+" · "+pick.route.substring("Kat · ".length());
+            }
+            if(goal.guided)guide.reserve(pick);
+            goal.held.put(key,pick.cost);notice="";save();
+        }
+        else skipped.put(pick.key(),System.currentTimeMillis()+900000);
+        next=choose(now);check=0;lastMessage=0;
     }
     double rank(Pick p){
         double weight=goal.learn?book.weight(p.method,p.name):1;
@@ -203,7 +422,9 @@ final class ProfitCoach {
     void tick(boolean connected,long now){
         online=connected;
         if(!goal.enabled||!online||!tracking){
-            if(lastTick!=0){save();lastTick=0;next=null;pool=List.of();refresh=0;check=0;}
+            listed.clear();
+            guide.batches.clear();
+            if(lastTick!=0){save();lastTick=0;next=null;hint=null;pool=List.of();refresh=0;check=0;}
             return;
         }
         resetDay(now);
@@ -232,9 +453,9 @@ final class ProfitCoach {
             },"rf-coach-quotes");
             worker.setDaemon(true);worker.start();
         }
-        next=pool.stream().filter(p->p.fits(this,now)).max(Comparator.comparingDouble(this::rank)).orElse(null);
+        next=choose(now);
         if(next!=null&&core.chat&&core.alertsOn&&!next.key().equals(lastKey)&&now-lastMessage>=90000){
-            out.say("Coach · "+next.route+" · "+next.count+"× "+next.name+" · cost "+shortNum(next.cost)
+            out.say("Coach · "+flips().size()+" available · "+next.route+" · "+next.count+"× "+next.name+" · cost "+shortNum(next.cost)
                 +" · est. +"+shortNum(next.gain)+" · /rm goal");
             lastKey=next.key();lastMessage=now;
         }

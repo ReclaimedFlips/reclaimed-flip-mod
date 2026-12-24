@@ -29,7 +29,7 @@ final class ListingHud {
 
     private record Item(String name, String attributes, String uuid, int count) {}
     private record Context(boolean auction, Item item, double orderCost, double quantity) {}
-    private record Quote(Context context, JsonObject data) {}
+    private record Quote(Context context, JsonObject data,long started) {}
 
     private final AlertsCore core;
     private final BzHud hud;
@@ -63,9 +63,134 @@ final class ListingHud {
         });
     }
 
+    private long orderRead;
+    private List<OrderWatch.Order> lastOrders;
+    private void scanOrders(Screen screen){
+        if(hud.coach.orders.connection==null||!(screen instanceof ContainerScreen menu)||!title(menu).equalsIgnoreCase("Your Bazaar Orders")){
+            lastOrders=null;
+            return;
+        }
+        long now=System.currentTimeMillis();
+        if(now<orderRead)return;
+        orderRead=now+500;
+        var found=new ArrayList<OrderWatch.Order>();
+        boolean empty=false;
+        for(int i=0;i<menu.getMenu().getRowCount()*9;i++){
+            var stack=menu.getMenu().getSlot(i).getItem();
+            if(stack.isEmpty())continue;
+            String title=name(stack);
+            if(title.startsWith("BUY ")||title.startsWith("SELL "))empty=true;
+            if(title.equalsIgnoreCase("No orders")||title.equalsIgnoreCase("No active orders"))empty=true;
+            var order=OrderWatch.parse(title,lore(stack));
+            if(order!=null)found.add(order);
+        }
+        if((empty||!found.isEmpty())&&found.equals(lastOrders))hud.coach.orders.scan(found,now);
+        lastOrders=found;
+    }
+
+    private long nextSkillCheck;
+    private void readSkills(Screen screen,long now){
+        if(!hud.coach.goal.enabled||now<nextSkillCheck||!(screen instanceof ContainerScreen menu))return;
+        nextSkillCheck=now+350;
+        String title=title(menu).strip();
+        if(!title.toLowerCase(java.util.Locale.ROOT).endsWith("skills"))return;
+        for(int i=0;i<menu.getMenu().getRowCount()*9;i++){
+            int n=SkillAccess.read(title,name(menu.getMenu().getSlot(i).getItem()));
+            if(n>=0){hud.coach.taming(n);return;}
+        }
+    }
+    private Screen slayerScreen;
+    private String slayerText="";
+    private boolean slayerOk;
+    private long nextSlayerRead;
+    private void readMaddox(Screen screen,long now){
+        if(screen!=slayerScreen){slayerScreen=screen;slayerText="";nextSlayerRead=0;}
+        if(!(screen instanceof ContainerScreen menu)||now<nextSlayerRead)return;
+        nextSlayerRead=now+350;
+        slayerText="";
+        String header=title(menu);
+        boolean rewards=Maddox.menu(header);
+        String lower=header.toLowerCase(java.util.Locale.ROOT);
+        if(!rewards&&!lower.matches(".*(slayer|revenant horror|tarantula broodfather|sven packmaster|voidgloom seraph|inferno demonlord|riftstalker bloodfiend|maddox).*"))return;
+        var found=new java.util.HashSet<String>();
+        Maddox.Progress progress=null;
+        for(int i=0;i<menu.getMenu().getRowCount()*9;i++){
+            var stack=menu.getMenu().getSlot(i).getItem();
+            if(stack.isEmpty())continue;
+            String text=name(stack);
+            var lines=lore(stack);
+            if(rewards)found.addAll(Maddox.rewards(header,text,lines));
+            else if(progress==null)progress=Maddox.current(text,lines);
+        }
+        if(!rewards&&progress==null)return;
+        hud.coach.recordSlayer(progress,found);
+        var profile=hud.coach.profiles;
+        String suffix=profile.drafting()?" · Draft saved":profile.active.isEmpty()?" · Session only":" · "+profile.active;
+        slayerOk=progress!=null||!found.isEmpty();
+        if(progress!=null)slayerText=progress.boss()+" Slayer "+progress.level()+" · Open rewards"+suffix;
+        else slayerText=found.isEmpty()?"No claimed recipes read · Check Slayer recipes":"Slayer recipes read: "+found.size()+suffix;
+        if(!profile.warning.isEmpty()){slayerOk=false;slayerText=profile.warning;}
+    }
+    private Screen collectionScreen;
+    private final java.util.Set<String> storedLevels=new java.util.HashSet<>();
+    private String collectionGroup="";
+    private long nextCollectionRead;
+    private void collections(Screen screen,long now){
+        String group=hud.coach.goal.enabled&&screen instanceof ContainerScreen
+            ?CollectionBook.category(title(screen).strip()):"";
+        if(screen!=collectionScreen||!group.equals(collectionGroup)){
+            collectionScreen=group.isEmpty()?null:screen;
+            collectionGroup=group;
+            storedLevels.clear();
+            nextCollectionRead=0;
+        }
+        if(group.isEmpty()||now<nextCollectionRead||!(screen instanceof ContainerScreen menu))return;
+        nextCollectionRead=now+400;
+        var scanned=new java.util.HashMap<String,Integer>();
+        for(int i=0;i<menu.getMenu().getRowCount()*9;i++){
+            var stack=menu.getMenu().getSlot(i).getItem();
+            if(stack.isEmpty())continue;
+            var tier=CollectionBook.read(group,name(stack),lore(stack));
+            if(tier==null)continue;
+            scanned.put(tier.name(),tier.level());
+        }
+        hud.coach.setLevels(scanned);
+        for(var entry:scanned.entrySet()){
+            if(java.util.Objects.equals(hud.coach.levels.get(entry.getKey()),entry.getValue()))
+                storedLevels.add(entry.getKey());
+        }
+    }
+    private void collectionFeedback(Screen screen,GuiGraphicsExtractor graphics){
+        if(screen==slayerScreen&&!slayerText.isEmpty()&&ItemTips.onHypixel()&&core.shared()&&screen instanceof ContainerScreen menu){
+            scanBanner(menu,graphics,slayerText,slayerOk);
+            return;
+        }
+        if(screen!=collectionScreen||collectionGroup.isEmpty()||!hud.coach.goal.enabled||
+            !ItemTips.onHypixel()||!core.shared()||!(screen instanceof ContainerScreen menu))return;
+        var font=Minecraft.getInstance().font;
+        String text=CollectionBook.feedback(collectionGroup,storedLevels.size());
+        var profiles=hud.coach.profiles;
+        if(!storedLevels.isEmpty()&&profiles.connected())
+            text=profiles.warning.isEmpty()?collectionGroup+" · Saved to "+(profiles.active.isEmpty()?"draft":profiles.active)+" ("+storedLevels.size()+")":profiles.warning;
+        scanBanner(menu,graphics,text,!storedLevels.isEmpty());
+    }
+    private void scanBanner(ContainerScreen menu,GuiGraphicsExtractor graphics,String text,boolean ok){
+        var font=Minecraft.getInstance().font;
+        Screen screen=menu;
+        if(font.width(text)>screen.width-16)text=font.plainSubstrByWidth(text,screen.width-16);
+        int w=font.width(text)+12,x=(screen.width-w)/2;
+        int y=Math.max(0,(screen.height-menuHeight(menu))/2-18);
+        int color=!ok?0xffffcf68:0xff64efd5;
+        graphics.fill(x,y,x+w,y+15,0xf40b1620);
+        graphics.fill(x,y,x+2,y+15,color);
+        graphics.text(font,text,x+6,y+3,color);
+    }
     void tick(Minecraft client) {
+        scanOrders(client.gui.screen());
         Screen screen = client.gui.screen();
         if (client.player == null || !core.shared() || !ItemTips.onHypixel()) {
+            slayerScreen=null;slayerText="";
+            collectionScreen=null;collectionGroup="";storedLevels.clear();
             quotePlayer = null;
             lastPurchaseScreen = null;
             purchases.cancel();
@@ -75,6 +200,9 @@ final class ListingHud {
             return;
         }
         long now = System.currentTimeMillis();
+        readMaddox(screen,now);
+        readSkills(screen,now);
+        collections(screen,now);
         quotePlayer = client.player.getUUID();
         observePurchase(screen, now);
         if (!hud.part("listing")) {
@@ -85,6 +213,8 @@ final class ListingHud {
         previousScreen = screen;
         if (!changed && ++ticks % 5 != 0) return;
         if (screen instanceof ContainerScreen menu) {
+            if(changed&&hud.coach.goal.guided&&title(menu).equalsIgnoreCase("At what price are you selling?"))
+                setContext(null);
             setContext(inspect(menu));
             previous = context;
             lastContainer = now;
@@ -128,7 +258,7 @@ final class ListingHud {
             client.execute(() -> {
                 pending = false;
                 if (requested == context)
-                    quote = new Quote(requested, key.equals(hud.modKey()) ? result : new JsonObject());
+                    quote = new Quote(requested, key.equals(hud.modKey()) ? result : new JsonObject(),now);
             });
         }, "reclaimed-listing-quote");
         worker.setDaemon(true);
@@ -359,6 +489,10 @@ final class ListingHud {
             lines.add(quote == null ? "Checking Bazaar price…" : "Bazaar quote unavailable");
             return lines;
         }
+        if(hud.coach.goal.guided){
+            lines.add("Verify quantity and total after tax.");
+            return lines;
+        }
         lines.add("Top sell offer: " + coins(offer) + " / item");
         boolean known = Double.isFinite(quantity) || Double.isFinite(context.orderCost());
         var suggested = ListingPrices.suggest(amount(data, "bid"), offer, known ? paid : Double.NaN, amount(data, "tax"));
@@ -372,10 +506,80 @@ final class ListingHud {
         return lines;
     }
 
+    // Called only after the vanilla screen has drawn. Never handles an input event.
+    private boolean guide(ContainerScreen menu,GuiGraphicsExtractor g){
+        if(!hud.coach.goal.guided||!hud.coach.goal.enabled||context.auction()||
+           !title(menu).equalsIgnoreCase("At what price are you selling?")||
+           !ItemTips.onHypixel()||!core.shared())return false;
+        var font=Minecraft.getInstance().font;
+        String item=context.item().name();
+        var batch=hud.coach.guide.batches.get(ItemNames.key(item));
+        if(batch==null||batch.ready()<=0||flippedItem!=null||!hud.matchPurchases()||!hud.trackOn())return false;
+        int left=(menu.width-MENU_WIDTH)/2,top=(menu.height-menuHeight(menu))/2;
+        int slot=-1;
+        double visible=Double.NaN;
+        for(int i=0;i<menu.getMenu().getRowCount()*9;i++){
+            var stack=menu.getMenu().getSlot(i).getItem();
+            if(!SellGuide.OPTION.matcher(name(stack)).matches())continue;
+            if(slot!=-1){slot=-1;visible=Double.NaN;break;}
+            slot=i;visible=SellGuide.visiblePrice(lore(stack));
+        }
+        var advice=new SellGuide.Advice(false,false,"Check menu price");
+        int qty=batch.ready();
+        double paid=hud.tracker.trackedUnitCost(item,qty);
+        if(!Double.isFinite(paid)||Math.abs(paid-batch.unit)>.011)
+            advice=new SellGuide.Advice(false,false,"Verify cost");
+        else if(slot>=0&&Double.isFinite(visible)&&quote!=null&&core.listingQuotes){
+            try{
+                var data=quote.data();
+                advice=SellGuide.evaluate(qty,paid,visible,amount(data,"bid"),amount(data,"offer"),
+                    amount(data,"tax"),System.currentTimeMillis()-quote.started());
+            }catch(RuntimeException ignored){ /* Malformed quotes never light a slot. */ }
+        }else if(slot>=0&&Double.isFinite(visible))advice=new SellGuide.Advice(false,false,"Check quote");
+        int color=advice.green()?0xff65ffbd:advice.loss()?0xffff7979:0xffffcf68;
+        int side=left+MENU_WIDTH+4,space=menu.width-side-3;
+        String[] text={"SELL GUIDE",item,batch.collected+"/"+batch.total+" claimed",
+            (batch.total-batch.collected)+" unclaimed",qty+" to review",advice.text(),
+            advice.green()?"Best Offer -0.1":advice.loss()?"Risk of loss":"No suggestion","Verify total"};
+        int width=Math.min(space,160);
+        boolean readable;
+        if(width<108){
+            String line=qty+"x "+item+" · "+advice.text()+" · Verify total";
+            readable=top>=17&&font.width(line)<=menu.width-16;
+            if(top>=17){
+                g.fill(3,top-16,menu.width-3,top-2,0xff0b1620);
+                g.text(font,font.plainSubstrByWidth(line,menu.width-16),8,top-13,color);
+            }else{
+                // Use the side margin when there is no room above the chest.
+                String[] compact={"Guide",qty+"x",advice.loss()?"Wait":advice.green()?"Check":"Refresh","Verify","total"};
+                for(int i=0;i<compact.length;i++)
+                    g.text(font,font.plainSubstrByWidth(compact[i],Math.max(0,space)),side,10+i*11,color);
+            }
+        }else{
+            int y=Math.max(3,top);
+            g.fill(side,y,side+width,y+99,0xfa0b1620);
+            g.fill(side,y,side+width,y+2,color);
+            readable=true;
+            for(int i=0;i<text.length;i++){
+                if(font.width(text[i])>width-8)readable=false;
+                g.text(font,font.plainSubstrByWidth(text[i],width-8),side+4,y+6+11*i,i==0||i==5||i==6?color:0xffedfaff);
+            }
+        }
+        if(advice.green()&&slot>=0&&readable){
+            var target=menu.getMenu().getSlot(slot);
+            int x=left+target.x,sy=top+target.y;
+            g.outline(x-2,sy-2,20,20,color);
+            g.outline(x-1,sy-1,18,18,color);
+        }
+        return true;
+    }
+
     private void draw(Screen screen, GuiGraphicsExtractor graphics) {
+        collectionFeedback(screen,graphics);
         if (context == null || screen != previousScreen || !hud.part("listing")) return;
         if (quote != null && quote.context() != context) return;
         var font = Minecraft.getInstance().font;
+        if(screen instanceof ContainerScreen menu&&guide(menu,graphics))return;
         List<String> lines = lines();
         int width = lines.stream().mapToInt(font::width).max().orElse(0) + 12;
         int height = lines.size() * 11 + 8;

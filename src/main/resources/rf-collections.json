@@ -1,0 +1,3402 @@
+{
+ "groups": {
+  "Acacia Log": [
+   "Foraging",
+   9
+  ],
+  "Agaricus Cap": [
+   "Rift",
+   4
+  ],
+  "Birch Log": [
+   "Foraging",
+   9
+  ],
+  "Blaze Rod": [
+   "Combat",
+   8
+  ],
+  "Bone": [
+   "Combat",
+   10
+  ],
+  "Cactus": [
+   "Farming",
+   9
+  ],
+  "Caducous Stem": [
+   "Rift",
+   4
+  ],
+  "Carrot": [
+   "Farming",
+   9
+  ],
+  "Chili Pepper": [
+   "Combat",
+   9
+  ],
+  "Clay Ball": [
+   "Fishing",
+   9
+  ],
+  "Coal": [
+   "Mining",
+   9
+  ],
+  "Cobblestone": [
+   "Mining",
+   9
+  ],
+  "Cocoa Beans": [
+   "Farming",
+   9
+  ],
+  "Copper Ingot": [
+   "Mining",
+   9
+  ],
+  "Dark Oak Log": [
+   "Foraging",
+   9
+  ],
+  "Diamond": [
+   "Mining",
+   9
+  ],
+  "Emerald": [
+   "Mining",
+   9
+  ],
+  "End Stone": [
+   "Mining",
+   10
+  ],
+  "Ender Pearl": [
+   "Combat",
+   9
+  ],
+  "Feather": [
+   "Farming",
+   9
+  ],
+  "Fig Log": [
+   "Foraging",
+   9
+  ],
+  "Gemstone": [
+   "Mining",
+   11
+  ],
+  "Ghast Tear": [
+   "Combat",
+   7
+  ],
+  "Glacite": [
+   "Mining",
+   9
+  ],
+  "Glowstone Dust": [
+   "Mining",
+   7
+  ],
+  "Gold Ingot": [
+   "Mining",
+   9
+  ],
+  "Gravel": [
+   "Mining",
+   9
+  ],
+  "Gunpowder": [
+   "Combat",
+   9
+  ],
+  "Half-Eaten Carrot": [
+   "Rift",
+   4
+  ],
+  "Hard Stone": [
+   "Mining",
+   7
+  ],
+  "Helix Log": [
+   "Foraging",
+   9
+  ],
+  "Hemovibe": [
+   "Rift",
+   9
+  ],
+  "Honeycomb": [
+   "Foraging",
+   9
+  ],
+  "Ice": [
+   "Mining",
+   11
+  ],
+  "Ink Sac": [
+   "Fishing",
+   9
+  ],
+  "Iron Ingot": [
+   "Mining",
+   9
+  ],
+  "Jungle Log": [
+   "Foraging",
+   9
+  ],
+  "Lapis Lazuli": [
+   "Mining",
+   9
+  ],
+  "Leather": [
+   "Farming",
+   11
+  ],
+  "Lily Pad": [
+   "Fishing",
+   9
+  ],
+  "Living Metal Heart": [
+   "Rift",
+   5
+  ],
+  "Lotus": [
+   "Fishing",
+   11
+  ],
+  "Lushlilac": [
+   "Foraging",
+   5
+  ],
+  "Magma Cream": [
+   "Combat",
+   8
+  ],
+  "Magmafish": [
+   "Fishing",
+   12
+  ],
+  "Mangrove Log": [
+   "Foraging",
+   9
+  ],
+  "Melon Slice": [
+   "Farming",
+   9
+  ],
+  "Mithril": [
+   "Mining",
+   9
+  ],
+  "Moonflower": [
+   "Farming",
+   8
+  ],
+  "Mushroom": [
+   "Farming",
+   9
+  ],
+  "Mycelium": [
+   "Mining",
+   10
+  ],
+  "Nether Quartz": [
+   "Mining",
+   9
+  ],
+  "Nether Wart": [
+   "Farming",
+   12
+  ],
+  "Netherrack": [
+   "Mining",
+   5
+  ],
+  "Oak Log": [
+   "Foraging",
+   9
+  ],
+  "Obsidian": [
+   "Mining",
+   10
+  ],
+  "Potato": [
+   "Farming",
+   9
+  ],
+  "Prismarine Crystals": [
+   "Fishing",
+   7
+  ],
+  "Prismarine Shard": [
+   "Fishing",
+   7
+  ],
+  "Pufferfish": [
+   "Fishing",
+   9
+  ],
+  "Pumpkin": [
+   "Farming",
+   11
+  ],
+  "Raw Chicken": [
+   "Farming",
+   10
+  ],
+  "Raw Cod": [
+   "Fishing",
+   9
+  ],
+  "Raw Mutton": [
+   "Farming",
+   10
+  ],
+  "Raw Porkchop": [
+   "Farming",
+   9
+  ],
+  "Raw Rabbit": [
+   "Farming",
+   9
+  ],
+  "Raw Salmon": [
+   "Fishing",
+   9
+  ],
+  "Red Sand": [
+   "Mining",
+   8
+  ],
+  "Redstone Dust": [
+   "Mining",
+   9
+  ],
+  "Rotten Flesh": [
+   "Combat",
+   10
+  ],
+  "Ruby Veilshroom": [
+   "Foraging",
+   9
+  ],
+  "Sand": [
+   "Mining",
+   9
+  ],
+  "Sea Lumies": [
+   "Foraging",
+   10
+  ],
+  "Seeds": [
+   "Farming",
+   7
+  ],
+  "Slimeball": [
+   "Combat",
+   9
+  ],
+  "Spider Eye": [
+   "Combat",
+   9
+  ],
+  "Sponge": [
+   "Fishing",
+   9
+  ],
+  "Spruce Log": [
+   "Foraging",
+   9
+  ],
+  "String": [
+   "Combat",
+   9
+  ],
+  "Sugar Cane": [
+   "Farming",
+   9
+  ],
+  "Sulphur": [
+   "Mining",
+   9
+  ],
+  "Sunflower": [
+   "Farming",
+   8
+  ],
+  "Tender Wood": [
+   "Foraging",
+   9
+  ],
+  "Timite": [
+   "Rift",
+   6
+  ],
+  "Tropical Fish": [
+   "Fishing",
+   9
+  ],
+  "Tungsten": [
+   "Mining",
+   9
+  ],
+  "Umber": [
+   "Mining",
+   9
+  ],
+  "Vinesap": [
+   "Foraging",
+   9
+  ],
+  "Wheat": [
+   "Farming",
+   11
+  ],
+  "Wild Rose": [
+   "Farming",
+   8
+  ],
+  "Wilted Berberis": [
+   "Rift",
+   4
+  ]
+ },
+ "recipes": {
+  "ABSOLUTE_ENDER_PEARL": [
+   "Ender Pearl",
+   7
+  ],
+  "ABYSMAL_LASSO": [
+   "Vinesap",
+   1
+  ],
+  "ABYSSAL_BOOTS": [
+   "Sea Lumies",
+   8
+  ],
+  "ABYSSAL_CHESTPLATE": [
+   "Sea Lumies",
+   8
+  ],
+  "ABYSSAL_HELMET": [
+   "Sea Lumies",
+   8
+  ],
+  "ABYSSAL_LEGGINGS": [
+   "Sea Lumies",
+   8
+  ],
+  "ACACIA_BIRDHOUSE": [
+   "Acacia Log",
+   9
+  ],
+  "ACCRETION_ARTIFACT": [
+   "Ruby Veilshroom",
+   7
+  ],
+  "ACCRETION_RING": [
+   "Ruby Veilshroom",
+   5
+  ],
+  "ACCRETION_TALISMAN": [
+   "Ruby Veilshroom",
+   3
+  ],
+  "AGARICUS_CAP_BUNCH": [
+   "Agaricus Cap",
+   1
+  ],
+  "AGARICUS_CAP_CAP": [
+   "Agaricus Cap",
+   3
+  ],
+  "AGARICUS_CHUM_CAP": [
+   "Agaricus Cap",
+   4
+  ],
+  "AGARICUS_SOUP": [
+   "Agaricus Cap",
+   2
+  ],
+  "AMBER_POWER_SCROLL": [
+   "Gemstone",
+   7
+  ],
+  "AMETHYST_POWER_SCROLL": [
+   "Gemstone",
+   7
+  ],
+  "ANCIENT_CLOAK": [
+   "Red Sand",
+   5
+  ],
+  "ANOMALY_DETECTOR": [
+   "Iron Ingot",
+   6
+  ],
+  "APEX_PRAEDATOR": [
+   "Vinesap",
+   7
+  ],
+  "ARTIFACT_POTION_AFFINITY": [
+   "Nether Wart",
+   9
+  ],
+  "ASPECT_OF_THE_END": [
+   "Ender Pearl",
+   8
+  ],
+  "AUTOSTEP_TALISMAN": [
+   "Copper Ingot",
+   4
+  ],
+  "AUTO_SMELTER": [
+   "Cobblestone",
+   2
+  ],
+  "BACHELOR_ROSE": [
+   "Wild Rose",
+   7
+  ],
+  "BAIT_ARTIFACT": [
+   "Raw Cod",
+   9
+  ],
+  "BAIT_RING": [
+   "Raw Cod",
+   7
+  ],
+  "BAIT_TALISMAN": [
+   "Raw Cod",
+   6
+  ],
+  "BASIC_FISHING_NET": [
+   "Sea Lumies",
+   1
+  ],
+  "BEACON_1": [
+   "Mithril",
+   9
+  ],
+  "BEE_SALIVA": [
+   "Honeycomb",
+   8
+  ],
+  "BEGINNER_AGRONOMY_SACK": [
+   "Wheat",
+   2
+  ],
+  "BEGINNER_COMBAT_SACK": [
+   "Rotten Flesh",
+   2
+  ],
+  "BEGINNER_FISHING_SACK": [
+   "Raw Cod",
+   1
+  ],
+  "BEGINNER_FORAGING_SACK": [
+   "Birch Log",
+   2
+  ],
+  "BEGINNER_HUSBANDRY_SACK": [
+   "Raw Mutton",
+   2
+  ],
+  "BEGINNER_MINING_SACK": [
+   "Coal",
+   2
+  ],
+  "BERBERIS_BLOWGUN": [
+   "Wilted Berberis",
+   2
+  ],
+  "BERBERIS_FUEL_INJECTOR": [
+   "Wilted Berberis",
+   4
+  ],
+  "BERSERKER_BOOTS": [
+   "Red Sand",
+   7
+  ],
+  "BERSERKER_CHESTPLATE": [
+   "Red Sand",
+   7
+  ],
+  "BERSERKER_HELMET": [
+   "Red Sand",
+   7
+  ],
+  "BERSERKER_LEGGINGS": [
+   "Red Sand",
+   7
+  ],
+  "BIRCH_FOREST_BIOME_STICK": [
+   "Birch Log",
+   6
+  ],
+  "BLAZE_BELT": [
+   "Blaze Rod",
+   4
+  ],
+  "BLAZE_BOOTS": [
+   "Blaze Rod",
+   7
+  ],
+  "BLAZE_CHESTPLATE": [
+   "Blaze Rod",
+   7
+  ],
+  "BLAZE_HELMET": [
+   "Blaze Rod",
+   7
+  ],
+  "BLAZE_LEGGINGS": [
+   "Blaze Rod",
+   7
+  ],
+  "BLAZE_WAX": [
+   "Blaze Rod",
+   6
+  ],
+  "BLESSED_BAIT": [
+   "Prismarine Crystals",
+   6
+  ],
+  "BLOOD_DONOR_ARTIFACT": [
+   "Hemovibe",
+   9
+  ],
+  "BLOOD_DONOR_RING": [
+   "Hemovibe",
+   6
+  ],
+  "BLOOD_DONOR_TALISMAN": [
+   "Hemovibe",
+   2
+  ],
+  "BLUETOOTH_RING": [
+   "Living Metal Heart",
+   4
+  ],
+  "BOX_OF_FISHING_BAIT_BASIC": [
+   "Raw Cod",
+   4
+  ],
+  "BOX_OF_FISHING_BAIT_CARROT": [
+   "Carrot",
+   4
+  ],
+  "BOX_OF_FISHING_BAIT_FISH": [
+   "Raw Salmon",
+   7
+  ],
+  "BOX_OF_FISHING_BAIT_ICE": [
+   "Ice",
+   4
+  ],
+  "BOX_OF_FISHING_BAIT_SPOOKY": [
+   "Pumpkin",
+   4
+  ],
+  "BOX_OF_SEEDS": [
+   "Seeds",
+   7
+  ],
+  "BRIDGE_EGG": [
+   "Raw Chicken",
+   2
+  ],
+  "BUBBLES_OF_AIR": [
+   "Sea Lumies",
+   3
+  ],
+  "BUDGET_HOPPER": [
+   "Gold Ingot",
+   4
+  ],
+  "CACTUS_BOOTS": [
+   "Cactus",
+   2
+  ],
+  "CACTUS_CHESTPLATE": [
+   "Cactus",
+   2
+  ],
+  "CACTUS_HELMET": [
+   "Cactus",
+   2
+  ],
+  "CACTUS_LEGGINGS": [
+   "Cactus",
+   2
+  ],
+  "CADUCOUS_EXTRACT": [
+   "Caducous Stem",
+   3
+  ],
+  "CADUCOUS_FEEDER": [
+   "Caducous Stem",
+   4
+  ],
+  "CADUCOUS_LEGUME": [
+   "Caducous Stem",
+   2
+  ],
+  "CADUCOUS_STEM_BUNCH": [
+   "Caducous Stem",
+   1
+  ],
+  "CARROT_BAIT": [
+   "Carrot",
+   3
+  ],
+  "CATALYST": [
+   "End Stone",
+   9
+  ],
+  "CHAMP_ROD": [
+   "Lily Pad",
+   6
+  ],
+  "CHICKEN_HEAD": [
+   "Raw Chicken",
+   3
+  ],
+  "CHRONO_PICKAXE": [
+   "Timite",
+   3
+  ],
+  "CLAY_BRACELET": [
+   "Clay Ball",
+   4
+  ],
+  "CLOWNFISH_CLOAK": [
+   "Tropical Fish",
+   7
+  ],
+  "CLOWNFISH_HAT": [
+   "Tropical Fish",
+   1
+  ],
+  "COD_SINKER": [
+   "Raw Cod",
+   5
+  ],
+  "COIN_TALISMAN": [
+   "Emerald",
+   2
+  ],
+  "COMMON_HOOK": [
+   "Lily Pad",
+   3
+  ],
+  "COMPACTED_MOONFLOWER": [
+   "Moonflower",
+   4
+  ],
+  "COMPACTED_SUNFLOWER": [
+   "Sunflower",
+   4
+  ],
+  "COMPACTED_WILD_ROSE": [
+   "Wild Rose",
+   4
+  ],
+  "COMPACTOR": [
+   "Cobblestone",
+   5
+  ],
+  "CONCENTRATED_STONE": [
+   "Hard Stone",
+   6
+  ],
+  "CONDENSED_WATER_LILY": [
+   "Lily Pad",
+   9
+  ],
+  "CORRUPTED_BAIT": [
+   "Magmafish",
+   5
+  ],
+  "CORRUPT_SOIL": [
+   "Mycelium",
+   6
+  ],
+  "COW_HEAD": [
+   "Leather",
+   2
+  ],
+  "CREEPER_HAT": [
+   "Gunpowder",
+   2
+  ],
+  "CREEPER_LEGGINGS": [
+   "Gunpowder",
+   8
+  ],
+  "CROSSGUARD_POLISH": [
+   "Diamond",
+   6
+  ],
+  "CURSUS_FERAE": [
+   "Vinesap",
+   5
+  ],
+  "DANGER_1_PORTAL": [
+   "Gravel",
+   3
+  ],
+  "DANGER_1_TRAVEL_SCROLL": [
+   "Gravel",
+   8
+  ],
+  "DANGER_2_PORTAL": [
+   "Glowstone Dust",
+   2
+  ],
+  "DANGER_2_TRAVEL_SCROLL": [
+   "Glowstone Dust",
+   4
+  ],
+  "DANGER_3_PORTAL": [
+   "End Stone",
+   3
+  ],
+  "DANGER_3_TRAVEL_SCROLL": [
+   "End Stone",
+   8
+  ],
+  "DAYSWITCH": [
+   "Sunflower",
+   3
+  ],
+  "DAY_CRYSTAL": [
+   "Nether Quartz",
+   8
+  ],
+  "DAY_SAVER": [
+   "Nether Quartz",
+   3
+  ],
+  "DEEP_OCEAN_BIOME_STICK": [
+   "Ink Sac",
+   4
+  ],
+  "DESERT_BIOME_STICK": [
+   "Sand",
+   5
+  ],
+  "DESERT_ISLAND": [
+   "Cactus",
+   5
+  ],
+  "DIAMOND_FLESH": [
+   "Diamond",
+   8
+  ],
+  "DIAMOND_SPREADING": [
+   "Diamond",
+   3
+  ],
+  "DIRT_BOTTLE": [
+   "Sand",
+   9
+  ],
+  "DISCRITE": [
+   "Timite",
+   6
+  ],
+  "DISPLACED_LEECH": [
+   "Hemovibe",
+   5
+  ],
+  "DIVER_BOOTS": [
+   "Sea Lumies",
+   6
+  ],
+  "DIVER_CHESTPLATE": [
+   "Sea Lumies",
+   6
+  ],
+  "DIVER_HELMET": [
+   "Sea Lumies",
+   6
+  ],
+  "DIVER_LEGGINGS": [
+   "Sea Lumies",
+   6
+  ],
+  "DWARVEN_COMPACTOR": [
+   "Mithril",
+   6
+  ],
+  "EMERALD_ARMOR_BOOTS": [
+   "Emerald",
+   9
+  ],
+  "EMERALD_ARMOR_CHESTPLATE": [
+   "Emerald",
+   9
+  ],
+  "EMERALD_ARMOR_HELMET": [
+   "Emerald",
+   9
+  ],
+  "EMERALD_ARMOR_LEGGINGS": [
+   "Emerald",
+   9
+  ],
+  "EMERALD_BLADE": [
+   "Emerald",
+   8
+  ],
+  "EMERALD_RING": [
+   "Emerald",
+   7
+  ],
+  "EMERALD_TALISMAN": [
+   "Emerald",
+   5
+  ],
+  "ENCHANTED_ACACIA_LOG": [
+   "Acacia Log",
+   3
+  ],
+  "ENCHANTED_BAKED_POTATO": [
+   "Potato",
+   7
+  ],
+  "ENCHANTED_BIRCH_LOG": [
+   "Birch Log",
+   5
+  ],
+  "ENCHANTED_BLAZE_POWDER": [
+   "Blaze Rod",
+   3
+  ],
+  "ENCHANTED_BLAZE_ROD": [
+   "Blaze Rod",
+   6
+  ],
+  "ENCHANTED_BONE": [
+   "Bone",
+   5
+  ],
+  "ENCHANTED_BONE_BLOCK": [
+   "Bone",
+   10
+  ],
+  "ENCHANTED_BREAD": [
+   "Wheat",
+   5
+  ],
+  "ENCHANTED_BROWN_MUSHROOM": [
+   "Mushroom",
+   6
+  ],
+  "ENCHANTED_CACTUS": [
+   "Cactus",
+   8
+  ],
+  "ENCHANTED_CACTUS_GREEN": [
+   "Cactus",
+   4
+  ],
+  "ENCHANTED_CAKE": [
+   "Raw Chicken",
+   7
+  ],
+  "ENCHANTED_CARROT": [
+   "Carrot",
+   4
+  ],
+  "ENCHANTED_CLAY_BALL": [
+   "Clay Ball",
+   3
+  ],
+  "ENCHANTED_CLAY_BLOCK": [
+   "Clay Ball",
+   8
+  ],
+  "ENCHANTED_CLOWNFISH": [
+   "Tropical Fish",
+   4
+  ],
+  "ENCHANTED_COAL": [
+   "Coal",
+   3
+  ],
+  "ENCHANTED_COAL_BLOCK": [
+   "Coal",
+   7
+  ],
+  "ENCHANTED_COBBLESTONE": [
+   "Cobblestone",
+   3
+  ],
+  "ENCHANTED_COCOA": [
+   "Cocoa Beans",
+   4
+  ],
+  "ENCHANTED_COOKED_FISH": [
+   "Raw Cod",
+   8
+  ],
+  "ENCHANTED_COOKED_MUTTON": [
+   "Raw Mutton",
+   8
+  ],
+  "ENCHANTED_COOKED_PUFFERFISH": [
+   "Pufferfish",
+   7
+  ],
+  "ENCHANTED_COOKED_RABBIT": [
+   "Raw Rabbit",
+   7
+  ],
+  "ENCHANTED_COOKED_SALMON": [
+   "Raw Salmon",
+   8
+  ],
+  "ENCHANTED_COOKED_TROPICAL_FISH": [
+   "Tropical Fish",
+   7
+  ],
+  "ENCHANTED_COOKIE": [
+   "Cocoa Beans",
+   6
+  ],
+  "ENCHANTED_COPPER_BLOCK": [
+   "Copper Ingot",
+   7
+  ],
+  "ENCHANTED_COPPER_INGOT": [
+   "Copper Ingot",
+   3
+  ],
+  "ENCHANTED_DARK_OAK_LOG": [
+   "Dark Oak Log",
+   3
+  ],
+  "ENCHANTED_DIAMOND": [
+   "Diamond",
+   3
+  ],
+  "ENCHANTED_DIAMOND_BLOCK": [
+   "Diamond",
+   7
+  ],
+  "ENCHANTED_EGG": [
+   "Raw Chicken",
+   5
+  ],
+  "ENCHANTED_EMERALD": [
+   "Emerald",
+   3
+  ],
+  "ENCHANTED_EMERALD_BLOCK": [
+   "Emerald",
+   7
+  ],
+  "ENCHANTED_ENDER_PEARL": [
+   "Ender Pearl",
+   2
+  ],
+  "ENCHANTED_ENDSTONE": [
+   "End Stone",
+   4
+  ],
+  "ENCHANTED_EYE_OF_ENDER": [
+   "Ender Pearl",
+   6
+  ],
+  "ENCHANTED_FEATHER": [
+   "Feather",
+   5
+  ],
+  "ENCHANTED_FERMENTED_SPIDER_EYE": [
+   "Spider Eye",
+   7
+  ],
+  "ENCHANTED_FIG_LOG": [
+   "Fig Log",
+   2
+  ],
+  "ENCHANTED_FIREWORK_ROCKET": [
+   "Gunpowder",
+   6
+  ],
+  "ENCHANTED_FLINT": [
+   "Gravel",
+   5
+  ],
+  "ENCHANTED_GHAST_TEAR": [
+   "Ghast Tear",
+   3
+  ],
+  "ENCHANTED_GLACITE": [
+   "Glacite",
+   2
+  ],
+  "ENCHANTED_GLASS": [
+   "Sand",
+   7
+  ],
+  "ENCHANTED_GLISTERING_MELON": [
+   "Melon Slice",
+   5
+  ],
+  "ENCHANTED_GLOWSTONE": [
+   "Glowstone Dust",
+   5
+  ],
+  "ENCHANTED_GLOWSTONE_DUST": [
+   "Glowstone Dust",
+   3
+  ],
+  "ENCHANTED_GOLD": [
+   "Gold Ingot",
+   3
+  ],
+  "ENCHANTED_GOLDEN_CARROT": [
+   "Carrot",
+   7
+  ],
+  "ENCHANTED_GOLD_BLOCK": [
+   "Gold Ingot",
+   7
+  ],
+  "ENCHANTED_GRILLED_PORK": [
+   "Raw Porkchop",
+   7
+  ],
+  "ENCHANTED_GUNPOWDER": [
+   "Gunpowder",
+   4
+  ],
+  "ENCHANTED_HARD_STONE": [
+   "Hard Stone",
+   3
+  ],
+  "ENCHANTED_HELIX_LOG": [
+   "Helix Log",
+   2
+  ],
+  "ENCHANTED_HONEYCOMB": [
+   "Honeycomb",
+   2
+  ],
+  "ENCHANTED_HONEYCOMB_BLOCK": [
+   "Honeycomb",
+   6
+  ],
+  "ENCHANTED_HOPPER": [
+   "Gold Ingot",
+   8
+  ],
+  "ENCHANTED_HUGE_MUSHROOM_1": [
+   "Mushroom",
+   8
+  ],
+  "ENCHANTED_HUGE_MUSHROOM_2": [
+   "Mushroom",
+   8
+  ],
+  "ENCHANTED_ICE": [
+   "Ice",
+   4
+  ],
+  "ENCHANTED_INK_PUDDLE": [
+   "Ink Sac",
+   7
+  ],
+  "ENCHANTED_INK_SACK": [
+   "Ink Sac",
+   3
+  ],
+  "ENCHANTED_IRON": [
+   "Iron Ingot",
+   3
+  ],
+  "ENCHANTED_IRON_BLOCK": [
+   "Iron Ingot",
+   7
+  ],
+  "ENCHANTED_JACK_O_LANTERN": [
+   "Pumpkin",
+   7
+  ],
+  "ENCHANTED_JUNGLE_LOG": [
+   "Jungle Log",
+   3
+  ],
+  "ENCHANTED_LAPIS_LAZULI": [
+   "Lapis Lazuli",
+   2
+  ],
+  "ENCHANTED_LAPIS_LAZULI_BLOCK": [
+   "Lapis Lazuli",
+   7
+  ],
+  "ENCHANTED_LAVA_BUCKET": [
+   "Coal",
+   7
+  ],
+  "ENCHANTED_LEATHER": [
+   "Leather",
+   4
+  ],
+  "ENCHANTED_MAGMA_CREAM": [
+   "Magma Cream",
+   3
+  ],
+  "ENCHANTED_MANGROVE_LOG": [
+   "Mangrove Log",
+   2
+  ],
+  "ENCHANTED_MELON": [
+   "Melon Slice",
+   4
+  ],
+  "ENCHANTED_MELON_BLOCK": [
+   "Melon Slice",
+   6
+  ],
+  "ENCHANTED_MITHRIL": [
+   "Mithril",
+   2
+  ],
+  "ENCHANTED_MOONFLOWER": [
+   "Moonflower",
+   1
+  ],
+  "ENCHANTED_MUTTON": [
+   "Raw Mutton",
+   5
+  ],
+  "ENCHANTED_MYCELIUM": [
+   "Mycelium",
+   3
+  ],
+  "ENCHANTED_MYCELIUM_CUBE": [
+   "Mycelium",
+   7
+  ],
+  "ENCHANTED_NETHERRACK": [
+   "Netherrack",
+   4
+  ],
+  "ENCHANTED_NETHER_STALK": [
+   "Nether Wart",
+   4
+  ],
+  "ENCHANTED_OAK_LOG": [
+   "Oak Log",
+   3
+  ],
+  "ENCHANTED_OBSIDIAN": [
+   "Obsidian",
+   4
+  ],
+  "ENCHANTED_PACKED_ICE": [
+   "Ice",
+   7
+  ],
+  "ENCHANTED_PAPER": [
+   "Sugar Cane",
+   6
+  ],
+  "ENCHANTED_PORK": [
+   "Raw Porkchop",
+   3
+  ],
+  "ENCHANTED_POTATO": [
+   "Potato",
+   4
+  ],
+  "ENCHANTED_PRISMARINE_CRYSTALS": [
+   "Prismarine Crystals",
+   3
+  ],
+  "ENCHANTED_PRISMARINE_SHARD": [
+   "Prismarine Shard",
+   3
+  ],
+  "ENCHANTED_PUFFERFISH": [
+   "Pufferfish",
+   3
+  ],
+  "ENCHANTED_PUMPKIN": [
+   "Pumpkin",
+   4
+  ],
+  "ENCHANTED_QUARTZ": [
+   "Nether Quartz",
+   4
+  ],
+  "ENCHANTED_QUARTZ_BLOCK": [
+   "Nether Quartz",
+   6
+  ],
+  "ENCHANTED_RABBIT": [
+   "Raw Rabbit",
+   4
+  ],
+  "ENCHANTED_RABBIT_FOOT": [
+   "Raw Rabbit",
+   4
+  ],
+  "ENCHANTED_RABBIT_HIDE": [
+   "Raw Rabbit",
+   6
+  ],
+  "ENCHANTED_RAW_BEEF": [
+   "Leather",
+   5
+  ],
+  "ENCHANTED_RAW_CHICKEN": [
+   "Raw Chicken",
+   4
+  ],
+  "ENCHANTED_RAW_FISH": [
+   "Raw Cod",
+   4
+  ],
+  "ENCHANTED_RAW_SALMON": [
+   "Raw Salmon",
+   4
+  ],
+  "ENCHANTED_REDSTONE": [
+   "Redstone Dust",
+   2
+  ],
+  "ENCHANTED_REDSTONE_BLOCK": [
+   "Redstone Dust",
+   5
+  ],
+  "ENCHANTED_REDSTONE_LAMP": [
+   "Glowstone Dust",
+   6
+  ],
+  "ENCHANTED_RED_MUSHROOM": [
+   "Mushroom",
+   6
+  ],
+  "ENCHANTED_RED_SAND": [
+   "Red Sand",
+   2
+  ],
+  "ENCHANTED_RED_SAND_CUBE": [
+   "Red Sand",
+   4
+  ],
+  "ENCHANTED_ROTTEN_FLESH": [
+   "Rotten Flesh",
+   4
+  ],
+  "ENCHANTED_RUBY_VEILSHROOM": [
+   "Ruby Veilshroom",
+   2
+  ],
+  "ENCHANTED_SAND": [
+   "Sand",
+   3
+  ],
+  "ENCHANTED_SEA_LUMIES": [
+   "Sea Lumies",
+   2
+  ],
+  "ENCHANTED_SEEDS": [
+   "Seeds",
+   3
+  ],
+  "ENCHANTED_SLIME_BALL": [
+   "Slimeball",
+   5
+  ],
+  "ENCHANTED_SLIME_BLOCK": [
+   "Slimeball",
+   8
+  ],
+  "ENCHANTED_SPIDER_EYE": [
+   "Spider Eye",
+   3
+  ],
+  "ENCHANTED_SPONGE": [
+   "Sponge",
+   3
+  ],
+  "ENCHANTED_SPRUCE_LOG": [
+   "Spruce Log",
+   3
+  ],
+  "ENCHANTED_STRING": [
+   "String",
+   4
+  ],
+  "ENCHANTED_SUGAR": [
+   "Sugar Cane",
+   3
+  ],
+  "ENCHANTED_SUGAR_CANE": [
+   "Sugar Cane",
+   8
+  ],
+  "ENCHANTED_SULPHUR": [
+   "Sulphur",
+   2
+  ],
+  "ENCHANTED_SULPHUR_CUBE": [
+   "Sulphur",
+   6
+  ],
+  "ENCHANTED_SUNFLOWER": [
+   "Sunflower",
+   1
+  ],
+  "ENCHANTED_TENDER_WOOD": [
+   "Tender Wood",
+   4
+  ],
+  "ENCHANTED_TUNGSTEN": [
+   "Tungsten",
+   2
+  ],
+  "ENCHANTED_UMBER": [
+   "Umber",
+   2
+  ],
+  "ENCHANTED_VINESAP": [
+   "Vinesap",
+   4
+  ],
+  "ENCHANTED_WATER_LILY": [
+   "Lily Pad",
+   4
+  ],
+  "ENCHANTED_WET_SPONGE": [
+   "Sponge",
+   7
+  ],
+  "ENCHANTED_WHEAT": [
+   "Wheat",
+   4
+  ],
+  "ENCHANTED_WILD_ROSE": [
+   "Wild Rose",
+   1
+  ],
+  "ENDER_BOW": [
+   "Ender Pearl",
+   5
+  ],
+  "ENDLESS_BUSHEL": [
+   "Gold Ingot",
+   7
+  ],
+  "END_BIOME_STICK": [
+   "End Stone",
+   2
+  ],
+  "END_STONE_SWORD": [
+   "End Stone",
+   10
+  ],
+  "ENTANGLER_LASSO": [
+   "Vinesap",
+   4
+  ],
+  "ENTROPY_SUPPRESSOR": [
+   "Chili Pepper",
+   4
+  ],
+  "EON_PICKAXE": [
+   "Timite",
+   1
+  ],
+  "EPIC_HOOK": [
+   "Lily Pad",
+   9
+  ],
+  "EVERBURNING_FLAME": [
+   "Red Sand",
+   8
+  ],
+  "EVERSTRETCH_LASSO": [
+   "Vinesap",
+   6
+  ],
+  "EXALTED_LUSHLILAC_BONBON": [
+   "Lushlilac",
+   5
+  ],
+  "EXPERIENCE_ARTIFACT": [
+   "Lapis Lazuli",
+   7
+  ],
+  "EXPERIENCE_RING": [
+   "Lapis Lazuli",
+   5
+  ],
+  "EXPLOSIVE_BOW": [
+   "Gunpowder",
+   9
+  ],
+  "EXPORTABLE_CARROTS": [
+   "Half-Eaten Carrot",
+   3
+  ],
+  "EXPOSED_POCKET_LIGHTNING_ROD": [
+   "Copper Ingot",
+   7
+  ],
+  "EXP_BOTTLE": [
+   "Lapis Lazuli",
+   2
+  ],
+  "FAMILY_SIZED_POT_OF_HONEYCOMB": [
+   "Honeycomb",
+   3
+  ],
+  "FANCY_SWORD": [
+   "Gold Ingot",
+   3
+  ],
+  "FARMER_BOOTS": [
+   "Pumpkin",
+   9
+  ],
+  "FARMER_ORB": [
+   "Pumpkin",
+   2
+  ],
+  "FARMING_1_PORTAL": [
+   "Potato",
+   2
+  ],
+  "FARMING_1_TRAVEL_SCROLL": [
+   "Potato",
+   6
+  ],
+  "FARMING_2_PORTAL": [
+   "Cocoa Beans",
+   3
+  ],
+  "FARMING_2_TRAVEL_SCROLL": [
+   "Cocoa Beans",
+   5
+  ],
+  "FARMING_ISLAND": [
+   "Wheat",
+   6
+  ],
+  "FARMING_TALISMAN": [
+   "Wheat",
+   7
+  ],
+  "FARM_ARMOR_BOOTS": [
+   "Wheat",
+   6
+  ],
+  "FARM_ARMOR_CHESTPLATE": [
+   "Wheat",
+   6
+  ],
+  "FARM_ARMOR_HELMET": [
+   "Wheat",
+   6
+  ],
+  "FARM_ARMOR_LEGGINGS": [
+   "Wheat",
+   6
+  ],
+  "FARM_CRYSTAL": [
+   "Pumpkin",
+   8
+  ],
+  "FARM_SUIT_BOOTS": [
+   "Wheat",
+   2
+  ],
+  "FARM_SUIT_CHESTPLATE": [
+   "Wheat",
+   2
+  ],
+  "FARM_SUIT_HELMET": [
+   "Wheat",
+   2
+  ],
+  "FARM_SUIT_LEGGINGS": [
+   "Wheat",
+   2
+  ],
+  "FEATHER_ARTIFACT": [
+   "Feather",
+   9
+  ],
+  "FEATHER_RING": [
+   "Feather",
+   7
+  ],
+  "FEATHER_TALISMAN": [
+   "Feather",
+   4
+  ],
+  "FIGSTONE": [
+   "Fig Log",
+   6
+  ],
+  "FIGSTONE_AXE": [
+   "Fig Log",
+   6
+  ],
+  "FIG_AXE": [
+   "Fig Log",
+   4
+  ],
+  "FIG_BOOTS": [
+   "Fig Log",
+   8
+  ],
+  "FIG_CHESTPLATE": [
+   "Fig Log",
+   8
+  ],
+  "FIG_HELMET": [
+   "Fig Log",
+   8
+  ],
+  "FIG_LEGGINGS": [
+   "Fig Log",
+   8
+  ],
+  "FINE_AMBER_GEM": [
+   "Gemstone",
+   5
+  ],
+  "FINE_AMETHYST_GEM": [
+   "Gemstone",
+   5
+  ],
+  "FINE_AQUAMARINE_GEM": [
+   "Gemstone",
+   5
+  ],
+  "FINE_CITRINE_GEM": [
+   "Gemstone",
+   5
+  ],
+  "FINE_JADE_GEM": [
+   "Gemstone",
+   5
+  ],
+  "FINE_JASPER_GEM": [
+   "Gemstone",
+   5
+  ],
+  "FINE_ONYX_GEM": [
+   "Gemstone",
+   5
+  ],
+  "FINE_OPAL_GEM": [
+   "Gemstone",
+   5
+  ],
+  "FINE_PERIDOT_GEM": [
+   "Gemstone",
+   5
+  ],
+  "FINE_RUBY_GEM": [
+   "Gemstone",
+   5
+  ],
+  "FINE_SAPPHIRE_GEM": [
+   "Gemstone",
+   5
+  ],
+  "FINE_TOPAZ_GEM": [
+   "Gemstone",
+   5
+  ],
+  "FIRE_TALISMAN": [
+   "Blaze Rod",
+   4
+  ],
+  "FISH_BAIT": [
+   "Raw Salmon",
+   5
+  ],
+  "FLAME_BREAKER_BOOTS": [
+   "Hard Stone",
+   5
+  ],
+  "FLAME_BREAKER_CHESTPLATE": [
+   "Hard Stone",
+   5
+  ],
+  "FLAME_BREAKER_HELMET": [
+   "Hard Stone",
+   5
+  ],
+  "FLAME_BREAKER_LEGGINGS": [
+   "Hard Stone",
+   5
+  ],
+  "FLAWED_AMBER_GEM": [
+   "Gemstone",
+   2
+  ],
+  "FLAWED_AMETHYST_GEM": [
+   "Gemstone",
+   2
+  ],
+  "FLAWED_AQUAMARINE_GEM": [
+   "Gemstone",
+   2
+  ],
+  "FLAWED_CITRINE_GEM": [
+   "Gemstone",
+   2
+  ],
+  "FLAWED_JADE_GEM": [
+   "Gemstone",
+   2
+  ],
+  "FLAWED_JASPER_GEM": [
+   "Gemstone",
+   2
+  ],
+  "FLAWED_ONYX_GEM": [
+   "Gemstone",
+   2
+  ],
+  "FLAWED_OPAL_GEM": [
+   "Gemstone",
+   2
+  ],
+  "FLAWED_PERIDOT_GEM": [
+   "Gemstone",
+   2
+  ],
+  "FLAWED_RUBY_GEM": [
+   "Gemstone",
+   2
+  ],
+  "FLAWED_SAPPHIRE_GEM": [
+   "Gemstone",
+   2
+  ],
+  "FLAWED_TOPAZ_GEM": [
+   "Gemstone",
+   2
+  ],
+  "FLAWLESS_AMBER_GEM": [
+   "Gemstone",
+   9
+  ],
+  "FLAWLESS_AMETHYST_GEM": [
+   "Gemstone",
+   9
+  ],
+  "FLAWLESS_AQUAMARINE_GEM": [
+   "Gemstone",
+   9
+  ],
+  "FLAWLESS_CITRINE_GEM": [
+   "Gemstone",
+   9
+  ],
+  "FLAWLESS_JADE_GEM": [
+   "Gemstone",
+   9
+  ],
+  "FLAWLESS_JASPER_GEM": [
+   "Gemstone",
+   9
+  ],
+  "FLAWLESS_ONYX_GEM": [
+   "Gemstone",
+   9
+  ],
+  "FLAWLESS_OPAL_GEM": [
+   "Gemstone",
+   9
+  ],
+  "FLAWLESS_PERIDOT_GEM": [
+   "Gemstone",
+   9
+  ],
+  "FLAWLESS_RUBY_GEM": [
+   "Gemstone",
+   9
+  ],
+  "FLAWLESS_SAPPHIRE_GEM": [
+   "Gemstone",
+   9
+  ],
+  "FLAWLESS_TOPAZ_GEM": [
+   "Gemstone",
+   9
+  ],
+  "FLINT_SHOVEL": [
+   "Gravel",
+   2
+  ],
+  "FORAGING_1_PORTAL": [
+   "Birch Log",
+   3
+  ],
+  "FORAGING_2_PORTAL": [
+   "Spruce Log",
+   3
+  ],
+  "FORAGING_3_PORTAL": [
+   "Jungle Log",
+   3
+  ],
+  "FORAGING_4_PORTAL": [
+   "Acacia Log",
+   3
+  ],
+  "FORAGING_5_PORTAL": [
+   "Dark Oak Log",
+   3
+  ],
+  "FOREST_BIOME_STICK": [
+   "Oak Log",
+   5
+  ],
+  "FROGGLES": [
+   "Lotus",
+   1
+  ],
+  "FROGGLES_DIAMOND": [
+   "Lotus",
+   11
+  ],
+  "FROGGLES_GOLD": [
+   "Lotus",
+   7
+  ],
+  "FROGGLES_SILVER": [
+   "Lotus",
+   4
+  ],
+  "FROZEN_BLAZE_BOOTS": [
+   "Ice",
+   9
+  ],
+  "FROZEN_BLAZE_CHESTPLATE": [
+   "Ice",
+   9
+  ],
+  "FROZEN_BLAZE_HELMET": [
+   "Ice",
+   9
+  ],
+  "FROZEN_BLAZE_LEGGINGS": [
+   "Ice",
+   9
+  ],
+  "FROZEN_SCYTHE": [
+   "Ice",
+   10
+  ],
+  "FULL_JAW_FANGING_KIT": [
+   "Hemovibe",
+   7
+  ],
+  "FUN_SIZED_POT_OF_HONEYCOMB": [
+   "Honeycomb",
+   1
+  ],
+  "GAUNTLET_OF_CONTAGION": [
+   "Mycelium",
+   10
+  ],
+  "GEMSTONE_GAUNTLET": [
+   "Gemstone",
+   11
+  ],
+  "GHAST_CLOAK": [
+   "Ghast Tear",
+   4
+  ],
+  "GIGANTIC_FISHING_NET": [
+   "Sea Lumies",
+   10
+  ],
+  "GLACIAL_ARTIFACT": [
+   "Ice",
+   8
+  ],
+  "GLACIAL_RING": [
+   "Ice",
+   6
+  ],
+  "GLOWSTONE_GAUNTLET": [
+   "Glowstone Dust",
+   4
+  ],
+  "GOLEM_ARMOR_BOOTS": [
+   "Iron Ingot",
+   4
+  ],
+  "GOLEM_ARMOR_CHESTPLATE": [
+   "Iron Ingot",
+   4
+  ],
+  "GOLEM_ARMOR_HELMET": [
+   "Iron Ingot",
+   4
+  ],
+  "GOLEM_ARMOR_LEGGINGS": [
+   "Iron Ingot",
+   4
+  ],
+  "GOLEM_SWORD": [
+   "Iron Ingot",
+   7
+  ],
+  "GRAND_EXP_BOTTLE": [
+   "Lapis Lazuli",
+   4
+  ],
+  "GRAPPLING_HOOK": [
+   "String",
+   4
+  ],
+  "GRAVITY_TALISMAN": [
+   "Obsidian",
+   3
+  ],
+  "GREAT_CARROT_CANDY": [
+   "Carrot",
+   6
+  ],
+  "GROWTH_BOOTS": [
+   "Dark Oak Log",
+   6
+  ],
+  "GROWTH_CHESTPLATE": [
+   "Dark Oak Log",
+   6
+  ],
+  "GROWTH_HELMET": [
+   "Dark Oak Log",
+   6
+  ],
+  "GROWTH_LEGGINGS": [
+   "Dark Oak Log",
+   6
+  ],
+  "GUARDIAN_CHESTPLATE": [
+   "Prismarine Crystals",
+   5
+  ],
+  "HARDENED_DIAMOND_BOOTS": [
+   "Diamond",
+   5
+  ],
+  "HARDENED_DIAMOND_CHESTPLATE": [
+   "Diamond",
+   5
+  ],
+  "HARDENED_DIAMOND_HELMET": [
+   "Diamond",
+   5
+  ],
+  "HARDENED_DIAMOND_LEGGINGS": [
+   "Diamond",
+   5
+  ],
+  "HARD_GLASS": [
+   "Sand",
+   4
+  ],
+  "HASTE_ARTIFACT": [
+   "Cobblestone",
+   8
+  ],
+  "HASTE_BLOCK": [
+   "End Stone",
+   6
+  ],
+  "HASTE_RING": [
+   "Cobblestone",
+   6
+  ],
+  "HASTE_TALISMAN": [
+   "Cobblestone",
+   4
+  ],
+  "HEAT_BOOTS": [
+   "Hard Stone",
+   2
+  ],
+  "HEAT_CHESTPLATE": [
+   "Hard Stone",
+   2
+  ],
+  "HEAT_HELMET": [
+   "Hard Stone",
+   2
+  ],
+  "HEAT_LEGGINGS": [
+   "Hard Stone",
+   2
+  ],
+  "HELIXIS": [
+   "Helix Log",
+   6
+  ],
+  "HELIX_ARMOR_BOOTS": [
+   "Helix Log",
+   8
+  ],
+  "HELIX_ARMOR_CHESTPLATE": [
+   "Helix Log",
+   8
+  ],
+  "HELIX_ARMOR_HELMET": [
+   "Helix Log",
+   8
+  ],
+  "HELIX_ARMOR_LEGGINGS": [
+   "Helix Log",
+   8
+  ],
+  "HELIX_CHOPPER": [
+   "Helix Log",
+   6
+  ],
+  "HELLFIRE_ROD": [
+   "Magmafish",
+   12
+  ],
+  "HEMOBOMB": [
+   "Hemovibe",
+   9
+  ],
+  "HEMOGLASS": [
+   "Hemovibe",
+   3
+  ],
+  "HIGHLITE": [
+   "Timite",
+   4
+  ],
+  "HONEYCOMB_ARTIFACT": [
+   "Honeycomb",
+   5
+  ],
+  "HONEYCOMB_NECKLACE": [
+   "Honeycomb",
+   9
+  ],
+  "HONEYCOMB_RING": [
+   "Honeycomb",
+   3
+  ],
+  "HONEYCOMB_TALISMAN": [
+   "Honeycomb",
+   1
+  ],
+  "HORNS_OF_TORMENT": [
+   "Raw Mutton",
+   9
+  ],
+  "HOTSPOT_ARTIFACT": [
+   "Clay Ball",
+   9
+  ],
+  "HOTSPOT_BAIT": [
+   "Pufferfish",
+   8
+  ],
+  "HOTSPOT_RING": [
+   "Clay Ball",
+   7
+  ],
+  "HOTSPOT_TALISMAN": [
+   "Clay Ball",
+   5
+  ],
+  "HOT_BAIT": [
+   "Magmafish",
+   2
+  ],
+  "HOT_POTATO_BOOK": [
+   "Potato",
+   8
+  ],
+  "HUGE_MUSHROOM_1": [
+   "Mushroom",
+   5
+  ],
+  "HUGE_MUSHROOM_2": [
+   "Mushroom",
+   5
+  ],
+  "HURRICANE_BOW": [
+   "Bone",
+   7
+  ],
+  "HYPER_FURNACE": [
+   "Cobblestone",
+   7
+  ],
+  "ICE_BAIT": [
+   "Ice",
+   2
+  ],
+  "ICE_CUBE": [
+   "Ice",
+   7
+  ],
+  "IMPLOSION_BELT": [
+   "Sulphur",
+   9
+  ],
+  "INFERNO_ROD": [
+   "Magmafish",
+   8
+  ],
+  "INK_WAND": [
+   "Ink Sac",
+   9
+  ],
+  "JALAPENO_BOOK": [
+   "Chili Pepper",
+   7
+  ],
+  "JASPER_POWER_SCROLL": [
+   "Gemstone",
+   7
+  ],
+  "JUICY_NOZZLE": [
+   "Melon Slice",
+   9
+  ],
+  "JUMBO_POT_OF_HONEYCOMB": [
+   "Honeycomb",
+   5
+  ],
+  "JUNGLE_AXE": [
+   "Spruce Log",
+   2
+  ],
+  "JUNGLE_BIOME_STICK": [
+   "Jungle Log",
+   5
+  ],
+  "LAPIS_ARMOR_BOOTS": [
+   "Lapis Lazuli",
+   3
+  ],
+  "LAPIS_ARMOR_CHESTPLATE": [
+   "Lapis Lazuli",
+   3
+  ],
+  "LAPIS_ARMOR_HELMET": [
+   "Lapis Lazuli",
+   3
+  ],
+  "LAPIS_ARMOR_LEGGINGS": [
+   "Lapis Lazuli",
+   3
+  ],
+  "LAPIS_PICKAXE": [
+   "Gold Ingot",
+   2
+  ],
+  "LARGE_AGRONOMY_SACK": [
+   "Wheat",
+   10
+  ],
+  "LARGE_BAIT_SACK": [
+   "Raw Cod",
+   6
+  ],
+  "LARGE_COMBAT_SACK": [
+   "Rotten Flesh",
+   9
+  ],
+  "LARGE_DRAGON_SACK": [
+   "Ender Pearl",
+   9
+  ],
+  "LARGE_ENCHANTED_AGRONOMY_SACK": [
+   "Wheat",
+   11
+  ],
+  "LARGE_ENCHANTED_CHEST": [
+   "Oak Log",
+   9
+  ],
+  "LARGE_ENCHANTED_COMBAT_SACK": [
+   "Rotten Flesh",
+   10
+  ],
+  "LARGE_ENCHANTED_FISHING_SACK": [
+   "Lily Pad",
+   9
+  ],
+  "LARGE_ENCHANTED_FORAGING_SACK": [
+   "Birch Log",
+   9
+  ],
+  "LARGE_ENCHANTED_HUSBANDRY_SACK": [
+   "Raw Mutton",
+   10
+  ],
+  "LARGE_ENCHANTED_MINING_SACK": [
+   "Coal",
+   9
+  ],
+  "LARGE_FISHING_SACK": [
+   "Lily Pad",
+   8
+  ],
+  "LARGE_FISH_BOWL": [
+   "Tender Wood",
+   6
+  ],
+  "LARGE_FORAGING_SACK": [
+   "Birch Log",
+   8
+  ],
+  "LARGE_GEMSTONE_SACK": [
+   "Gemstone",
+   6
+  ],
+  "LARGE_HUSBANDRY_SACK": [
+   "Raw Mutton",
+   9
+  ],
+  "LARGE_LAVA_FISHING_SACK": [
+   "Magmafish",
+   11
+  ],
+  "LARGE_MINING_SACK": [
+   "Coal",
+   8
+  ],
+  "LARGE_NETHER_SACK": [
+   "Sulphur",
+   8
+  ],
+  "LARGE_POCKET_BLACK_HOLE": [
+   "Ruby Veilshroom",
+   8
+  ],
+  "LARGE_SCAFFOLDING": [
+   "Fig Log",
+   5
+  ],
+  "LAUNCH_PAD": [
+   "Slimeball",
+   7
+  ],
+  "LAVA_TALISMAN": [
+   "Magma Cream",
+   6
+  ],
+  "LAZULIAN_BRAIN": [
+   "Lapis Lazuli",
+   6
+  ],
+  "LEAFLET_BOOTS": [
+   "Oak Log",
+   2
+  ],
+  "LEAFLET_CHESTPLATE": [
+   "Oak Log",
+   2
+  ],
+  "LEAFLET_HELMET": [
+   "Oak Log",
+   2
+  ],
+  "LEAFLET_LEGGINGS": [
+   "Oak Log",
+   2
+  ],
+  "LEAPING_SWORD": [
+   "Spider Eye",
+   9
+  ],
+  "LEGEND_ROD": [
+   "Lily Pad",
+   8
+  ],
+  "LIQUID_TUNING": [
+   "Redstone Dust",
+   9
+  ],
+  "LIVING_ALLOY": [
+   "Gold Ingot",
+   6
+  ],
+  "LIVING_METAL_ANVIL": [
+   "Living Metal Heart",
+   2
+  ],
+  "LOTUS_DIAMOND": [
+   "Lotus",
+   10
+  ],
+  "LOTUS_GOLD": [
+   "Lotus",
+   6
+  ],
+  "LOTUS_SILVER": [
+   "Lotus",
+   3
+  ],
+  "LOTUS_SINKER": [
+   "Lotus",
+   5
+  ],
+  "LUMBERJACK_ARTIFACT": [
+   "Helix Log",
+   8
+  ],
+  "LUMBERJACK_RING": [
+   "Helix Log",
+   5
+  ],
+  "LUMBERJACK_TALISMAN": [
+   "Helix Log",
+   3
+  ],
+  "LUSHLILAC_BONBON": [
+   "Lushlilac",
+   1
+  ],
+  "MAGICAL_LAVA_BUCKET": [
+   "Netherrack",
+   5
+  ],
+  "MAGICAL_WATER_BUCKET": [
+   "Ice",
+   5
+  ],
+  "MAGIC_FOR_PETS": [
+   "Sugar Cane",
+   7
+  ],
+  "MAGIC_MUSHROOM_SOUP": [
+   "Mushroom",
+   4
+  ],
+  "MAGMA_FISH_DIAMOND": [
+   "Magmafish",
+   10
+  ],
+  "MAGMA_FISH_GOLD": [
+   "Magmafish",
+   7
+  ],
+  "MAGMA_FISH_HAT": [
+   "Magmafish",
+   1
+  ],
+  "MAGMA_FISH_SILVER": [
+   "Magmafish",
+   3
+  ],
+  "MAGMA_NECKLACE": [
+   "Magma Cream",
+   4
+  ],
+  "MAGMA_ROD": [
+   "Magmafish",
+   4
+  ],
+  "MAGNETIC_TALISMAN": [
+   "Redstone Dust",
+   8
+  ],
+  "MANGCORE": [
+   "Mangrove Log",
+   6
+  ],
+  "MANGROVE_GEM": [
+   "Mangrove Log",
+   5
+  ],
+  "MANGROVE_GRIPPERS": [
+   "Mangrove Log",
+   8
+  ],
+  "MANGROVE_LOCKET": [
+   "Mangrove Log",
+   3
+  ],
+  "MANGROVE_VINE": [
+   "Mangrove Log",
+   4
+  ],
+  "MARSHROOM": [
+   "Vinesap",
+   8
+  ],
+  "MATCH_STICKS": [
+   "Sulphur",
+   1
+  ],
+  "MEDIUM_AGRONOMY_SACK": [
+   "Wheat",
+   8
+  ],
+  "MEDIUM_BAIT_SACK": [
+   "Raw Cod",
+   5
+  ],
+  "MEDIUM_COMBAT_SACK": [
+   "Rotten Flesh",
+   7
+  ],
+  "MEDIUM_DRAGON_SACK": [
+   "Ender Pearl",
+   6
+  ],
+  "MEDIUM_ENCHANTED_CHEST": [
+   "Oak Log",
+   6
+  ],
+  "MEDIUM_FISHING_NET": [
+   "Sea Lumies",
+   5
+  ],
+  "MEDIUM_FISHING_SACK": [
+   "Lily Pad",
+   6
+  ],
+  "MEDIUM_FISH_BOWL": [
+   "Tender Wood",
+   4
+  ],
+  "MEDIUM_FORAGING_SACK": [
+   "Birch Log",
+   7
+  ],
+  "MEDIUM_GEMSTONE_SACK": [
+   "Gemstone",
+   3
+  ],
+  "MEDIUM_HUSBANDRY_SACK": [
+   "Raw Mutton",
+   7
+  ],
+  "MEDIUM_LAVA_FISHING_SACK": [
+   "Magmafish",
+   9
+  ],
+  "MEDIUM_MINING_SACK": [
+   "Coal",
+   6
+  ],
+  "MEDIUM_NETHER_SACK": [
+   "Sulphur",
+   5
+  ],
+  "MEDIUM_SCAFFOLDING": [
+   "Fig Log",
+   3
+  ],
+  "MELON_BOOTS": [
+   "Potato",
+   9
+  ],
+  "MELON_CHESTPLATE": [
+   "Potato",
+   9
+  ],
+  "MELON_HELMET": [
+   "Potato",
+   9
+  ],
+  "MELON_LEGGINGS": [
+   "Potato",
+   9
+  ],
+  "MESA_BIOME_STICK": [
+   "Red Sand",
+   3
+  ],
+  "METEOR_SHARD": [
+   "Ghast Tear",
+   6
+  ],
+  "MINER_OUTFIT_BOOTS": [
+   "Iron Ingot",
+   2
+  ],
+  "MINER_OUTFIT_CHESTPLATE": [
+   "Iron Ingot",
+   2
+  ],
+  "MINER_OUTFIT_HELMET": [
+   "Iron Ingot",
+   2
+  ],
+  "MINER_OUTFIT_LEGGINGS": [
+   "Iron Ingot",
+   2
+  ],
+  "MINE_TALISMAN": [
+   "Coal",
+   3
+  ],
+  "MINION_EXPANDER": [
+   "Nether Quartz",
+   5
+  ],
+  "MINNOW_BAIT": [
+   "Raw Cod",
+   2
+  ],
+  "MITHRIL_COAT": [
+   "Mithril",
+   7
+  ],
+  "MITHRIL_CRYSTAL": [
+   "Mithril",
+   4
+  ],
+  "MITHRIL_INFUSION": [
+   "Mithril",
+   8
+  ],
+  "MOIL_LOG": [
+   "Birch Log",
+   3
+  ],
+  "MOONLIGHT_CRYSTAL": [
+   "Moonflower",
+   8
+  ],
+  "MOONSTONE": [
+   "Moonflower",
+   6
+  ],
+  "MURKWATER_TRAVEL_SCROLL": [
+   "Mangrove Log",
+   1
+  ],
+  "MUSHROOM_BIOME_STICK": [
+   "Mycelium",
+   4
+  ],
+  "MUSHROOM_BOOTS": [
+   "Mushroom",
+   2
+  ],
+  "MUSHROOM_CHESTPLATE": [
+   "Mushroom",
+   2
+  ],
+  "MUSHROOM_HELMET": [
+   "Mushroom",
+   2
+  ],
+  "MUSHROOM_LEGGINGS": [
+   "Mushroom",
+   2
+  ],
+  "MUSIC_PANTS": [
+   "Sponge",
+   7
+  ],
+  "MUTANT_NETHER_STALK": [
+   "Nether Wart",
+   11
+  ],
+  "MYCELIUM_DUST": [
+   "Mycelium",
+   5
+  ],
+  "NEARLY_COHERENT_ROD": [
+   "Half-Eaten Carrot",
+   4
+  ],
+  "NEARLY_WHOLE_CARROT": [
+   "Half-Eaten Carrot",
+   1
+  ],
+  "NETHER_BIOME_STICK": [
+   "Magma Cream",
+   3
+  ],
+  "NETHER_WART_ISLAND": [
+   "Netherrack",
+   1
+  ],
+  "NEX_TITANUM": [
+   "Vinesap",
+   9
+  ],
+  "NIGHTSWITCH": [
+   "Moonflower",
+   2
+  ],
+  "NIGHT_CRYSTAL": [
+   "Nether Quartz",
+   7
+  ],
+  "NIGHT_SAVER": [
+   "Nether Quartz",
+   2
+  ],
+  "NIGHT_VISION_CHARM": [
+   "Mushroom",
+   7
+  ],
+  "NOTHING_IN_A_BOTTLE": [
+   "Living Metal Heart",
+   3
+  ],
+  "OBSIDIAN_TABLET": [
+   "Obsidian",
+   9
+  ],
+  "OCEANDY": [
+   "Lushlilac",
+   2
+  ],
+  "OMEGA_EGG": [
+   "Raw Chicken",
+   10
+  ],
+  "OPAL_POWER_SCROLL": [
+   "Gemstone",
+   7
+  ],
+  "ORANGE_CHESTPLATE": [
+   "Half-Eaten Carrot",
+   2
+  ],
+  "ORE_LASER": [
+   "Emerald",
+   3
+  ],
+  "OXIDIZED_POCKET_LIGHTNING_ROD": [
+   "Copper Ingot",
+   9
+  ],
+  "OXIDIZING_SUBSTANCE": [
+   "Copper Ingot",
+   5
+  ],
+  "PACKED_ICE": [
+   "Ice",
+   3
+  ],
+  "PERFECT_AMBER_GEM": [
+   "Gemstone",
+   10
+  ],
+  "PERFECT_AMETHYST_GEM": [
+   "Gemstone",
+   10
+  ],
+  "PERFECT_AQUAMARINE_GEM": [
+   "Gemstone",
+   10
+  ],
+  "PERFECT_BOOTS_1": [
+   "Diamond",
+   9
+  ],
+  "PERFECT_CHESTPLATE_1": [
+   "Diamond",
+   9
+  ],
+  "PERFECT_CITRINE_GEM": [
+   "Gemstone",
+   10
+  ],
+  "PERFECT_HELMET_1": [
+   "Diamond",
+   9
+  ],
+  "PERFECT_JADE_GEM": [
+   "Gemstone",
+   10
+  ],
+  "PERFECT_JASPER_GEM": [
+   "Gemstone",
+   10
+  ],
+  "PERFECT_LEGGINGS_1": [
+   "Diamond",
+   9
+  ],
+  "PERFECT_ONYX_GEM": [
+   "Gemstone",
+   10
+  ],
+  "PERFECT_OPAL_GEM": [
+   "Gemstone",
+   10
+  ],
+  "PERFECT_PERIDOT_GEM": [
+   "Gemstone",
+   10
+  ],
+  "PERFECT_RUBY_GEM": [
+   "Gemstone",
+   10
+  ],
+  "PERFECT_SAPPHIRE_GEM": [
+   "Gemstone",
+   10
+  ],
+  "PERFECT_TOPAZ_GEM": [
+   "Gemstone",
+   10
+  ],
+  "PERSONAL_COMPACTOR_COMBAT_4000": [
+   "Spider Eye",
+   4
+  ],
+  "PERSONAL_COMPACTOR_FARMING_4000": [
+   "Carrot",
+   4
+  ],
+  "PERSONAL_COMPACTOR_FISHING_4000": [
+   "Clay Ball",
+   4
+  ],
+  "PERSONAL_COMPACTOR_FORAGING_4000": [
+   "Spruce Log",
+   4
+  ],
+  "PERSONAL_COMPACTOR_HUSBANDRY_4000": [
+   "Leather",
+   4
+  ],
+  "PERSONAL_COMPACTOR_MINING_4000": [
+   "Redstone Dust",
+   2
+  ],
+  "PERSONAL_DELETOR_4000": [
+   "Iron Ingot",
+   3
+  ],
+  "PERSONAL_DELETOR_5000": [
+   "Iron Ingot",
+   5
+  ],
+  "PERSONAL_DELETOR_6000": [
+   "Iron Ingot",
+   8
+  ],
+  "PERSONAL_DELETOR_7000": [
+   "Iron Ingot",
+   9
+  ],
+  "PET_ITEM_TEXTBOOK": [
+   "Lapis Lazuli",
+   9
+  ],
+  "PIGGY_BANK": [
+   "Raw Porkchop",
+   5
+  ],
+  "PIGMAN_SWORD": [
+   "Raw Porkchop",
+   9
+  ],
+  "PLOT_ERASER": [
+   "Wild Rose",
+   3
+  ],
+  "POCKET_LIGHTNING_ROD": [
+   "Copper Ingot",
+   6
+  ],
+  "POLARVOID_BOOK": [
+   "Living Metal Heart",
+   5
+  ],
+  "POLISHED_PUMPKIN": [
+   "Pumpkin",
+   10
+  ],
+  "POND_ISLAND": [
+   "Ink Sac",
+   2
+  ],
+  "POTION_AFFINITY_TALISMAN": [
+   "Nether Wart",
+   3
+  ],
+  "POWER_ARTIFACT": [
+   "Gemstone",
+   10
+  ],
+  "POWER_RING": [
+   "Gemstone",
+   6
+  ],
+  "POWER_TALISMAN": [
+   "Gemstone",
+   4
+  ],
+  "PRESSURE_ARTIFACT": [
+   "Sea Lumies",
+   9
+  ],
+  "PRESSURE_RING": [
+   "Sea Lumies",
+   7
+  ],
+  "PRESSURE_TALISMAN": [
+   "Sea Lumies",
+   5
+  ],
+  "PRESUMED_GALLON_OF_RED_PAINT": [
+   "Hemovibe",
+   8
+  ],
+  "PRICKLY_KISS": [
+   "Wild Rose",
+   8
+  ],
+  "PRIME_LUSHLILAC_BONBON": [
+   "Lushlilac",
+   3
+  ],
+  "PRISMARINE_BLADE": [
+   "Prismarine Shard",
+   2
+  ],
+  "PRISMARINE_BOW": [
+   "Prismarine Shard",
+   5
+  ],
+  "PRISMARINE_NECKLACE": [
+   "Prismarine Shard",
+   7
+  ],
+  "PRISMARINE_SINKER": [
+   "Prismarine Shard",
+   4
+  ],
+  "PUDDLE_JUMPER_HOOK": [
+   "Lotus",
+   8
+  ],
+  "PUMPKIN_BOOTS": [
+   "Carrot",
+   8
+  ],
+  "PUMPKIN_CHESTPLATE": [
+   "Carrot",
+   8
+  ],
+  "PUMPKIN_HELMET": [
+   "Carrot",
+   8
+  ],
+  "PUMPKIN_LEGGINGS": [
+   "Carrot",
+   8
+  ],
+  "RABBIT_BOOTS": [
+   "Raw Rabbit",
+   2
+  ],
+  "RABBIT_CHESTPLATE": [
+   "Raw Rabbit",
+   2
+  ],
+  "RABBIT_HELMET": [
+   "Raw Rabbit",
+   2
+  ],
+  "RABBIT_LEGGINGS": [
+   "Raw Rabbit",
+   2
+  ],
+  "RANCHERS_BOOTS": [
+   "Pumpkin",
+   11
+  ],
+  "RARE_HOOK": [
+   "Lily Pad",
+   7
+  ],
+  "REDSTONE_REPULSOR": [
+   "Redstone Dust",
+   6
+  ],
+  "RED_SWEATER": [
+   "Lotus",
+   2
+  ],
+  "REHEATED_GUMMY_POLAR_BEAR": [
+   "Chili Pepper",
+   1
+  ],
+  "REPELLING_CANDLE": [
+   "Acacia Log",
+   7
+  ],
+  "RETIA_BASICA": [
+   "Tender Wood",
+   1
+  ],
+  "RETIA_FORTA": [
+   "Tender Wood",
+   7
+  ],
+  "RETIA_MELIORA": [
+   "Tender Wood",
+   3
+  ],
+  "RETIA_ROBUSTA": [
+   "Tender Wood",
+   5
+  ],
+  "RETIA_SUPREMA": [
+   "Tender Wood",
+   9
+  ],
+  "RING_POTION_AFFINITY": [
+   "Nether Wart",
+   7
+  ],
+  "ROOFED_FOREST_BIOME_STICK": [
+   "Dark Oak Log",
+   5
+  ],
+  "ROOFED_FOREST_ISLAND": [
+   "Dark Oak Log",
+   4
+  ],
+  "ROOKIE_PICKAXE": [
+   "Copper Ingot",
+   2
+  ],
+  "ROSEWATER_FLASK": [
+   "Wild Rose",
+   6
+  ],
+  "RUBY_POWER_SCROLL": [
+   "Gemstone",
+   7
+  ],
+  "RUNAANS_BOW": [
+   "Bone",
+   9
+  ],
+  "SAPPHIRE_POWER_SCROLL": [
+   "Gemstone",
+   7
+  ],
+  "SATELITE": [
+   "Timite",
+   5
+  ],
+  "SAVANA_BIOME_STICK": [
+   "Acacia Log",
+   5
+  ],
+  "SAVANA_BOW": [
+   "Acacia Log",
+   4
+  ],
+  "SAVING_GRACE": [
+   "Ender Pearl",
+   9
+  ],
+  "SCAVENGER_TALISMAN": [
+   "Gold Ingot",
+   5
+  ],
+  "SCULPTORS_AXE": [
+   "Birch Log",
+   4
+  ],
+  "SEARING_STONE": [
+   "Magma Cream",
+   6
+  ],
+  "SEA_CREATURE_ARTIFACT": [
+   "Sponge",
+   8
+  ],
+  "SEA_CREATURE_RING": [
+   "Sponge",
+   6
+  ],
+  "SEA_CREATURE_TALISMAN": [
+   "Sponge",
+   4
+  ],
+  "SEA_LANTERN_HAT": [
+   "Prismarine Crystals",
+   1
+  ],
+  "SHIMMERING_LIGHT_HOOD": [
+   "Mycelium",
+   9
+  ],
+  "SHIMMERING_LIGHT_SLIPPERS": [
+   "Mycelium",
+   9
+  ],
+  "SHIMMERING_LIGHT_TROUSERS": [
+   "Mycelium",
+   9
+  ],
+  "SHIMMERING_LIGHT_TUNIC": [
+   "Mycelium",
+   9
+  ],
+  "SHINY_PRISM": [
+   "Glowstone Dust",
+   6
+  ],
+  "SILENCE_BLOCK": [
+   "End Stone",
+   5
+  ],
+  "SILENT_PEARL": [
+   "Ender Pearl",
+   1
+  ],
+  "SILVA_DOMINUS": [
+   "Vinesap",
+   3
+  ],
+  "SILVER_FANG": [
+   "Ghast Tear",
+   5
+  ],
+  "SIL_EX": [
+   "Hard Stone",
+   7
+  ],
+  "SIMPLE_CARROT_CANDY": [
+   "Carrot",
+   2
+  ],
+  "SKELETON_HAT": [
+   "Bone",
+   4
+  ],
+  "SKELETON_HELMET": [
+   "Bone",
+   8
+  ],
+  "SLIMERALD": [
+   "Emerald",
+   4
+  ],
+  "SLIME_BOW": [
+   "Slimeball",
+   9
+  ],
+  "SLIME_HAT": [
+   "Slimeball",
+   2
+  ],
+  "SMALL_AGRONOMY_SACK": [
+   "Wheat",
+   5
+  ],
+  "SMALL_BAIT_SACK": [
+   "Raw Cod",
+   3
+  ],
+  "SMALL_COMBAT_SACK": [
+   "Rotten Flesh",
+   5
+  ],
+  "SMALL_DRAGON_SACK": [
+   "Ender Pearl",
+   4
+  ],
+  "SMALL_ENCHANTED_CHEST": [
+   "Oak Log",
+   4
+  ],
+  "SMALL_FISHING_SACK": [
+   "Lily Pad",
+   2
+  ],
+  "SMALL_FISH_BOWL": [
+   "Tender Wood",
+   2
+  ],
+  "SMALL_FORAGING_SACK": [
+   "Birch Log",
+   5
+  ],
+  "SMALL_GEMSTONE_SACK": [
+   "Gemstone",
+   1
+  ],
+  "SMALL_HUSBANDRY_SACK": [
+   "Raw Mutton",
+   5
+  ],
+  "SMALL_LAVA_FISHING_SACK": [
+   "Magmafish",
+   6
+  ],
+  "SMALL_MINING_SACK": [
+   "Coal",
+   4
+  ],
+  "SMALL_NETHER_SACK": [
+   "Sulphur",
+   3
+  ],
+  "SMELTING_TALISMAN": [
+   "Coal",
+   1
+  ],
+  "SNAKE_IN_A_BOOT": [
+   "Living Metal Heart",
+   1
+  ],
+  "SOLAR_PANEL": [
+   "Nether Quartz",
+   9
+  ],
+  "SPECKLED_BELT": [
+   "Diamond",
+   2
+  ],
+  "SPECKLED_CLOAK": [
+   "Diamond",
+   2
+  ],
+  "SPECKLED_GAUNTLET": [
+   "Diamond",
+   2
+  ],
+  "SPECKLED_NECKLACE": [
+   "Diamond",
+   2
+  ],
+  "SPEEDSTER_BOOTS": [
+   "Sugar Cane",
+   3
+  ],
+  "SPEEDSTER_CHESTPLATE": [
+   "Sugar Cane",
+   3
+  ],
+  "SPEEDSTER_HELMET": [
+   "Sugar Cane",
+   3
+  ],
+  "SPEEDSTER_LEGGINGS": [
+   "Sugar Cane",
+   3
+  ],
+  "SPEED_ARTIFACT": [
+   "Sugar Cane",
+   9
+  ],
+  "SPEED_RING": [
+   "Sugar Cane",
+   5
+  ],
+  "SPEED_TALISMAN": [
+   "Sugar Cane",
+   2
+  ],
+  "SPIDER_BOOTS": [
+   "String",
+   8
+  ],
+  "SPIDER_HAT": [
+   "Spider Eye",
+   3
+  ],
+  "SPIDER_SWORD": [
+   "Spider Eye",
+   2
+  ],
+  "SPIKED_ATROCITY": [
+   "Pufferfish",
+   9
+  ],
+  "SPIKED_BAIT": [
+   "Pufferfish",
+   2
+  ],
+  "SPIKED_RING": [
+   "Pufferfish",
+   6
+  ],
+  "SPIKED_TALISMAN": [
+   "Pufferfish",
+   4
+  ],
+  "SPONGE_BELT": [
+   "Sponge",
+   5
+  ],
+  "SPONGE_BOOTS": [
+   "Sponge",
+   9
+  ],
+  "SPONGE_CHESTPLATE": [
+   "Sponge",
+   9
+  ],
+  "SPONGE_HELMET": [
+   "Sponge",
+   9
+  ],
+  "SPONGE_LEGGINGS": [
+   "Sponge",
+   9
+  ],
+  "SPONGE_SINKER": [
+   "Sponge",
+   2
+  ],
+  "SPOOKY_BAIT": [
+   "Pumpkin",
+   3
+  ],
+  "SQUID_HAT": [
+   "Ink Sac",
+   2
+  ],
+  "STUFFED_CHILI_PEPPER": [
+   "Chili Pepper",
+   6
+  ],
+  "SULPHURIC_COAL": [
+   "Chili Pepper",
+   2
+  ],
+  "SULPHUR_BOW": [
+   "Sulphur",
+   7
+  ],
+  "SUNDIAL": [
+   "Sunflower",
+   7
+  ],
+  "SUNFLOWER_HEAD": [
+   "Sunflower",
+   2
+  ],
+  "SUNFLOWER_OIL": [
+   "Sunflower",
+   5
+  ],
+  "SUNSHINE_CRYSTAL": [
+   "Sunflower",
+   8
+  ],
+  "SUNSTONE": [
+   "Sunflower",
+   6
+  ],
+  "SUPERB_CARROT_CANDY": [
+   "Carrot",
+   9
+  ],
+  "SUPER_COMPACTOR_3000": [
+   "Cobblestone",
+   9
+  ],
+  "SUPER_EGG": [
+   "Raw Chicken",
+   9
+  ],
+  "SUPER_MAGIC_MUSHROOM_SOUP": [
+   "Mushroom",
+   7
+  ],
+  "SUSPICIOUS_STEW": [
+   "Mycelium",
+   2
+  ],
+  "TAIGA_BIOME_STICK": [
+   "Spruce Log",
+   5
+  ],
+  "TANK_DUNGEON_ABILITY_1": [
+   "Obsidian",
+   6
+  ],
+  "THORNY_VINES": [
+   "Wild Rose",
+   2
+  ],
+  "TIME_GUN": [
+   "Timite",
+   1
+  ],
+  "TINY_SCAFFOLDING": [
+   "Fig Log",
+   1
+  ],
+  "TITANIC_EXP_BOTTLE": [
+   "Lapis Lazuli",
+   8
+  ],
+  "TORRHUS_CANYON_PORTAL": [
+   "Helix Log",
+   4
+  ],
+  "TORRHUS_CANYON_TRAVEL_SCROLL": [
+   "Helix Log",
+   1
+  ],
+  "TORRHUS_SPRINGS_TRAVEL_SCROLL": [
+   "Ruby Veilshroom",
+   1
+  ],
+  "TOTEM_OF_CORRUPTION": [
+   "Sulphur",
+   4
+  ],
+  "TRADE_TOKEN": [
+   "Emerald",
+   6
+  ],
+  "TRAINING_DUMMY": [
+   "Pumpkin",
+   5
+  ],
+  "TREECAPITATOR_AXE": [
+   "Jungle Log",
+   7
+  ],
+  "TROPHY_LINE": [
+   "Lotus",
+   9
+  ],
+  "TURBO_FISHING_NET": [
+   "Sea Lumies",
+   9
+  ],
+  "UMBERELLA": [
+   "Umber",
+   9
+  ],
+  "UNCOMMON_HOOK": [
+   "Lily Pad",
+   5
+  ],
+  "VACCINE_TALISMAN": [
+   "Potato",
+   3
+  ],
+  "VANQUISHED_BLAZE_BELT": [
+   "Blaze Rod",
+   7
+  ],
+  "VANQUISHED_GHAST_CLOAK": [
+   "Ghast Tear",
+   7
+  ],
+  "VANQUISHED_GLOWSTONE_GAUNTLET": [
+   "Glowstone Dust",
+   7
+  ],
+  "VANQUISHED_MAGMA_NECKLACE": [
+   "Magma Cream",
+   7
+  ],
+  "VEILSHROOM_BRACELET": [
+   "Ruby Veilshroom",
+   9
+  ],
+  "VEILSHROOM_BUNCH": [
+   "Ruby Veilshroom",
+   6
+  ],
+  "VENATOR_GENESIS": [
+   "Vinesap",
+   1
+  ],
+  "VINERIP_LASSO": [
+   "Vinesap",
+   2
+  ],
+  "VOODOO_DOLL_WILTED": [
+   "Wilted Berberis",
+   3
+  ],
+  "WEATHERED_POCKET_LIGHTNING_ROD": [
+   "Copper Ingot",
+   8
+  ],
+  "WEATHER_NODE": [
+   "Prismarine Shard",
+   6
+  ],
+  "WEATHER_STICK": [
+   "Copper Ingot",
+   3
+  ],
+  "WEB": [
+   "String",
+   2
+  ],
+  "WHIPPED_MAGMA_CREAM": [
+   "Magma Cream",
+   8
+  ],
+  "WILTED_BERBERIS_BUNCH": [
+   "Wilted Berberis",
+   1
+  ],
+  "WOODCUTTING_CRYSTAL": [
+   "Spruce Log",
+   7
+  ],
+  "WOOD_TALISMAN": [
+   "Oak Log",
+   7
+  ],
+  "ZOMBIE_BOOTS": [
+   "Rotten Flesh",
+   8
+  ],
+  "ZOMBIE_CHESTPLATE": [
+   "Rotten Flesh",
+   8
+  ],
+  "ZOMBIE_HAT": [
+   "Rotten Flesh",
+   5
+  ],
+  "ZOMBIE_HEART": [
+   "Rotten Flesh",
+   6
+  ],
+  "ZOMBIE_LEGGINGS": [
+   "Rotten Flesh",
+   8
+  ],
+  "ZOMBIE_PICKAXE": [
+   "Rotten Flesh",
+   2
+  ],
+  "ZOMBIE_SWORD": [
+   "Rotten Flesh",
+   7
+  ]
+ }
+}

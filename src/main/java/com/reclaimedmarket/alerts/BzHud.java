@@ -27,6 +27,7 @@ public final class BzHud {
     private final Properties p = new Properties();
     private final Path file;
     ProfitCoach coach;
+
     public final BzTracker tracker;
     private final CraftChatTracker craftTracker;
     final SessionProfit profit = new SessionProfit();
@@ -191,7 +192,9 @@ public final class BzHud {
     private int[] coachPanel(GuiGraphicsExtractor g,int x,int y){
         var mc=Minecraft.getInstance();
         var f=mc.font;
-        int width=178,height=106;
+        var reminder=coach.orders.focus;
+        boolean kat=coach.next!=null&&coach.next.kat()&&coach.flips().size()==1;
+        int width=178,height=(reminder==null?106:147)+(kat?12:0);
         if(g==null)return new int[]{width,height};
         long now=System.currentTimeMillis();
         double ratio=Math.clamp(coach.book.earned/coach.goal.target,0,1);
@@ -211,9 +214,17 @@ public final class BzHud {
         }
         g.fill(x+7,y+87,x+width-7,y+88,0xff274351);
         String note=!coach.tracking?"Tracking off":coach.goal.cashSince==0?"Set cash in /rm goal":
-            coach.next==null?coach.state(now)+"  ·  /rm goal":"Next: "+coach.next.name();
+            coach.next==null?coach.state(now)+"  ·  /rm goal":(coach.flips().size()>1?coach.flips().size()+" flips · /rm coach":"Next: "+coach.next.name());
         if(f.width(note)>width-14)note=f.plainSubstrByWidth(note,width-24)+"...";
         g.text(f,note,x+7,y+93,gold,false);
+        if(kat){g.text(f,coach.next.route(),x+7,y+105,mint,false);y+=12;}
+        if(reminder!=null){
+            g.fill(x+2,y+106,x+width-2,y+145,0xff273231);
+            var order=reminder.o;
+            g.text(f,f.plainSubstrByWidth((order.buy()?"BUY  ":"SELL  ")+order.name(),width-14),x+7,y+111,light,false);
+            g.text(f,f.plainSubstrByWidth(coach.orders.reason(reminder,now),width-14),x+7,y+123,gold,false);
+            g.text(f,"Review with /rm orders",x+7,y+135,mint,false);
+        }
         return new int[]{width,height};
     }
 
